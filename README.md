@@ -1,183 +1,140 @@
-<h1 align="center">PojavLauncher (a.k.a. Pojav Reborn)</h1>
+# Infinity Launcher
 
-<a href="./README_RU.md">Readme на русском</a>
+**Minecraft Java, Anywhere.**  
+*Made by JIGNESHGAMING*
 
-<a href="./README_BN.md">Readme বাংলা ভাষায়</a>
+Infinity Launcher is a native Android **Minecraft: Java Edition** launcher built in **Kotlin & Java (Gradle)** for **Android 9+ (API 28+)**, featuring a dark **Black / Graphite / Electric Blue** horizontal (PC-style landscape) gaming interface and real low-end device optimization built on top of the open-source PojavLauncher / MojoLauncher OpenJDK + LWJGL + OpenLTW/GL4ES/MobileGlues runtime engine.
 
-<img src="https://github.com/PojavLauncherTeam/PojavLauncher/blob/v3_openjdk/app_pojavlauncher/src/main/assets/pojavlauncher.png" align="left" width="130" height="150" alt="PojavLauncher logo">
+---
 
-[![Android CI](https://github.com/TeamPojavLauncher/PojavLauncher/workflows/Android%20CI/badge.svg)](https://github.com/TeamPojavLauncher/PojavLauncher/actions)
-[![Github commit activity](https://img.shields.io/github/commit-activity/m/TeamPojavLauncher/PojavLauncher.svg?style=flat)](https://github.com/TeamPojavLauncher/PojavLauncher/graphs/commit-activity)
-[![Crowdin](https://badges.crowdin.net/pojavlauncher/localized.svg)](https://crowdin.com/project/pojavlauncher)
-[![Discord](https://img.shields.io/discord/1355213558631366897?color=5865F2&logo=discord&logoColor=white&label=&style=flat)](https://discord.gg/2HYpzs4gZT)
-[![License: LGPL v3](https://img.shields.io/badge/License-LGPL%20v3-blue)](https://github.com/PojavLauncherTeam/PojavLauncher/blob/v3_openjdk/LICENSE)
-[![Twitter Follow](https://img.shields.io/twitter/follow/PLaunchTeam.svg?style=social)](https://x.com/PLaunchTeam)
+## Official Links
 
-*From [Boardwalk](https://github.com/zhuowei/Boardwalk)'s ashes here comes PojavLauncher!*
+- **Creator:** JIGNESHGAMING
+- **YouTube:** https://www.youtube.com/@JIGNESH_GAMING-k7j
+- **Instagram:** https://www.instagram.com/_jignesh_734?fqnt=MWhrenJnZTMwNzdn
+- **Discord:** https://discord.gg/nyn75Un9MR
+- **GitHub:** https://github.com/JIGNESH01-ai/Infinity-launcher
 
-PojavLauncher is a launcher that allows you to play Minecraft: Java Edition on your Android and [iOS](https://github.com/PojavLauncherTeam/PojavLauncher_iOS) devices.
+---
 
-For more details, check out our [wiki](https://pojavlauncher.app/)!
+## Key Features
 
-> [!IMPORTANT]
-> This is not the original PojavLauncher. This project is based on [MojoLauncher](https://github.com/MojoLauncher/MojoLauncher). For more details, please see [DISCLAIMER.md](DISCLAIMER.md).
+### Interface & Branding
+- Custom Infinity Launcher logo, adaptive Android icons, hero artwork, animated splash screen, and branded in-game loading overlay.
+- Horizontal / landscape widescreen shell with a collapsible 12-tab sidebar (`HOME`, `VERSIONS`, `MODS`, `MODPACKS`, `ACCOUNTS`, `SKINS`, `WORLDS`, `SERVERS`, `DOWNLOADS`, `FILES`, `TOOLS`, `SETTINGS`).
+- Dark Black / Graphite / Electric Blue theme with **AMOLED pure black**, **Compact**, **Minimal Home**, **UI text scale (85–120%)**, **accent color presets**, **reduced animations**, **optional Android 12+ blur**, and **custom launcher/profile backgrounds**.
+- Dedicated **About Infinity** screen in Settings with logo, version info, Minecraft compatibility info, working social links with failure fallback toasts, real GitHub Release update checker, and open-source license acknowledgments.
 
-## Table of Contents
+### Home Dashboard
+- Active account avatar & verification status, selected profile/version/loader, effective RAM allocation, active performance preset, large **PLAY** button, Quick Switch & Edit, stats strip (last played version, last detected world, total playtime, live download count), quick-launch profile carousel, news/changelog, and subtle creator footer.
 
-* [Introduction](#introduction)
-* [Getting PojavLauncher](#getting-pojavlauncher)
-* [Building](#building)
-    * [Quick Build (Recommended)](#quick-build-recommended)
-    * [Detailed Build](#detailed-build)
-* [Current Roadmap](#current-roadmap)
-* [Known Issues](#known-issues)
-* [FAQ](#faq)
-* [Contributing](#contributing)
-* [Support](#support)
-* [License](#license)
-* [Credits & Dependencies](#credits--dependencies)
-* [Roadmap](#roadmap)
+### Account Manager (Official Microsoft + Unofficial Offline)
+- **Microsoft OAuth:** Official Microsoft/Xbox/Mojang login flow (`MicrosoftLoginFragment` & `MicrosoftBackgroundLogin`), Xbox gamertag capture (`gtg` claim), Minecraft Java ownership/profile check, token expiry display & background refresh, multi-account switcher, sign-out.
+- **Ely.by:** Supported online alternative auth provider.
+- **Offline Accounts (Clearly Marked Unofficial):** Local username profiles with 3–16 character validation (`[A-Za-z0-9_]`), deterministic offline UUID, Steve/Alex/custom skin presets, guest quick-create, duplicate, default account selector, per-account RAM/linked-profile metadata, Android Keystore AES-256-GCM vault helper, and portable JSON backup/restore (which intentionally excludes OAuth tokens for security). Offline accounts are never presented as authenticated Microsoft accounts.
 
-## Introduction
+### 3D Skin Studio
+- Interactive software-rendered **3D Minecraft character preview** (touch drag to rotate yaw/pitch, pinch zoom, reset camera, walk animation toggle).
+- **Steve (4px classic)** & **Alex (3px slim)** model switch, outer overlay layer toggle, optional cape preview (built-in Infinity cape + custom cape PNG import).
+- Strict PNG magic-byte & dimension validation (`64×64`, `64×32`, and HD multiples up to `1024×1024`), import/export PNG, library/favorites/history/presets tabs, ZIP library backup.
+- Applies skins locally to offline profile avatars or uploads directly to `api.minecraftservices.com` for authenticated Microsoft accounts.
 
-* PojavLauncher is a Minecraft: Java Edition launcher for Android and iOS based on [Boardwalk](https://github.com/zhuowei/Boardwalk)
-* This launcher can launch almost all available Minecraft versions ranging from rd-132211 to 26.x snapshots (including Combat Test versions)
-* Modding via Forge and Fabric are also supported.
-* This repository contains source code for Android. For iOS/iPadOS, check out [PojavLauncher_iOS](https://github.com/PojavLauncherTeam/PojavLauncher_iOS).
+### Version & Mod Loader Manager
+- Real Mojang `version_manifest_v2.json` integration: Releases, Snapshots, Historical Alpha/Beta, Installed, Favorites, custom modded versions.
+- Install/download, repair/reinstall, duplicate, delete, favorite, isolated or shared game directories, per-profile RAM, custom profile backgrounds, ZIP profile export/import, and Minecraft Wiki changelog shortcuts.
+- Built-in installers for **Vanilla, Fabric, Legacy Fabric, Forge, NeoForge, Quilt, OptiFine, Better than Adventure! (BTA)**, plus **custom installer `.jar`** runner via Caciocavallo AWT.
 
-## Getting PojavLauncher
+### Mod, Resource Pack, Shader & Modpack Managers
+- **Mod Manager:** Reads real `fabric.mod.json`, `quilt.mod.json`, `META-INF/neoforge.mods.toml`, `META-INF/mods.toml`, and `mcmod.info` metadata inside JARs. Detects duplicate mod IDs, declared `breaks`/`conflicts`, and mixed Fabric/Forge/NeoForge loaders. Enable/disable (`.jar` ↔ `.jar.disabled`), multi-file SAF import with ZIP header validation, saved Mod Profiles, ZIP backup, search/sort/filter, plus live **Modrinth mod search & SHA-1-verified downloads**.
+- **Modpack Manager:** Online Modrinth & CurseForge browser (`SearchModFragment`), local `.mrpack` installer (`ModrinthApi.installLocalModpack`), CurseForge `.zip` manifest/override extractor, generic ZIP modpack importer (with Zip-Slip protection), compatibility checker, and modpack ZIP export.
+- **Resource Packs:** Reads `pack.mcmeta` + `pack.png` icon previews and writes real enabled entries to `options.txt`.
+- **Shaders:** Low-end GPU/RAM advisory banner, Iris/Oculus/OptiFine detection, and `config/iris.properties` toggle — shaders are never forced automatically.
 
-You can get PojavLauncher via five methods:
+### Low-End Performance, RAM & Java Runtime Center
+- **6 Real Presets:** `Potato`, `Ultra Low`, `Low`, `Balanced`, `Smooth FPS`, and `Custom` — every preset writes real settings to `options.txt` and launcher framebuffer scale (`resolutionRatio`), explaining exactly what each change does without making unguaranteed FPS promises.
+- **Live Device Stats:** RAM usage/free, free storage, battery level, and Android thermal status (`PowerManager.currentThermalStatus`).
+- **Safe RAM Manager:** Auto & manual allocation with a hard safe ceiling that reserves memory for Android OS and native graphics drivers to avoid OOM kills.
+- **Java Runtime Manager:** Detects installed JREs, downloads official signature-verified **Java 17, 21, and 25** (Java 8 bundled in `full` flavor), supports `.tar.xz` JRE import, default runtime switching, and automatic version matching on launch.
 
-1. **Releases:** Download the latest release.apk from our [stable releases](https://github.com/TeamPojavLauncher/PojavLauncher/releases).
-2. **Google Play (Deprecated):** Get it from Google Play by clicking on this badge: [![Google Play](https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png)](https://play.google.com/store/apps/details?id=net.kdt.pojavlaunch)
-3. **Nightly.link:** Get the latest pre-built app from [nightly.link](https://nightly.link/TeamPojavLauncher/PojavLauncher/workflows/android/v3_openjdk?preview)
-4. **Automated builds:** Download the latest debug.apk from [automatic builds](https://github.com/TeamPojavLauncher/PojavLauncher/actions).
-5. **Build from Source:** Follow the [building instructions](#building) below.
+### Controls, Worlds, Servers, Downloads, Files & Tools
+- **Controls Hub:** Visual button layout editor (`CustomControlsActivity`), JSON import/export, gamepad/sensitivity/scale/opacity tuning, restore defaults, and **auto-hide touch controls when a physical QWERTY keyboard is connected**.
+- **World Manager:** Pure-Kotlin GZIP binary NBT `level.dat` reader (level name, game mode/hardcore, MC version, world time, last played, `icon.png` preview), rename, duplicate, delete, local backup/restore, and ZIP import/export.
+- **Server Manager:** Add/edit/remove servers, favorites, search, copy IP, JSON backup/restore, **Quick Join** (`--quickPlayMultiplayer` for 1.20+ / `--server` & `--port` for older versions), and real **TCP Server List Ping (SLP)**. Unchecked servers honestly show `NOT CHECKED`.
+- **Download Manager:** Live 2-thread resumable HTTP queue (Range resume, pause/resume/cancel/retry, speed, progress bar, %, SHA-1 check, direct URL download, low-storage warning) paired with the bottom `ProgressLayout` mirror for core Minecraft/runtime tasks.
+- **File Manager:** Android-supported SAF import/export + scoped directory browser (`mods`, `config`, `saves`, `resourcepacks`, `shaderpacks`, `screenshots`, `logs`, `versions`, `libraries`, `assets`), text/JSON/log quick viewer, ZIP compress/extract (Zip-Slip safe), rename, delete, folder size calculation.
+- **Tools & Diagnostics:** Crash/latest log viewer with automatic error signature diagnosis (OOM, Java version mismatch, Mixin failure, OpenGL/renderer errors, corrupted JAR, SIGSEGV), copy/share log, installation integrity checker, storage usage analyzer, screenshot gallery, playtime session history, JVM & custom game argument editors, cache cleaner, and config backup ZIP.
 
-## Building
+---
 
-### Quick Build (Recommended)
+## Requirements
 
-The easiest way to build PojavLauncher is to use the pre-built JREs provided by our CI.
+- **OS:** Android 9.0 (Pie, API 28) or higher
+- **Architecture:** ARM64 (`arm64-v8a`, recommended), ARM32 (`armeabi-v7a`), x86, or x86_64
+- **RAM:** 2 GB minimum (Potato / Ultra Low preset), 4 GB+ recommended for modern versions & Fabric mods
+- **GPU:** OpenGL ES 2.0 minimum (OpenGL ES 3.0+ required for OpenLTW / Sodium on MC 1.17+)
 
-1. Clone the repository: `git clone https://github.com/TeamPojavLauncher/PojavLauncher.git`
-2. Build the launcher: `./gradlew :app_pojavlauncher:assembleDebug` (Use `gradlew.bat` on Windows)
+---
 
-The built APK will be located in `app_pojavlauncher/build/outputs/apk/debug/`.
+## Building from Source
 
-### Detailed Build
+### Prerequisites
+- **JDK 21** (Temurin / OpenJDK)
+- **Android SDK** (`compileSdk 36`, `minSdk 28`, Build Tools)
+- **Android NDK `29.0.14206865`** + **CMake**
+- Git with submodules initialized (`git submodule update --init --recursive`)
 
-If you need more control over the build process, follow these steps:
+### Optional Native Graphics AARs
+CI fetches optional `LTW` and `mesa-unified2` `.aar` bundles into `app_pojavlauncher/libs/`. For local builds, drop those AARs into `app_pojavlauncher/libs/` or trigger the GitHub Actions workflow.
 
-1. **Java Runtime Environment (JRE):** Download the `jre8-pojav` artifact from our [CI auto builds](https://github.com/MojoLauncher/android-openjdk-build-multiarch/actions).  This package contains pre-built JREs for all supported architectures.  If you need to build the JRE yourself, follow the instructions in the [android-openjdk-build-multiarch](https://github.com/MojoLauncher/android-openjdk-build-multiarch) repository.
+### Gradle Commands
+```bash
+# Initialize native submodules
+git submodule update --init --recursive
 
-2. **LWJGL:** The build instructions for the custom LWJGL are available over the [LWJGL repository](https://github.com/MojoLauncher/lwjgl3).
+# Run JVM unit tests
+./gradlew :app_pojavlauncher:testNoruntimeDebugUnitTest
 
-3. **Language List:** Because languages are auto-added by Crowdin, you need to run the language list generator before building. In the project directory, run:
-   * Linux/macOS:
-     ```bash
-     chmod +x scripts/languagelist_updater.sh
-     bash scripts/languagelist_updater.sh
-     ```
-   * Windows:
-     ```batch
-     scripts\languagelist_updater.bat
-     ```
+# Build Debug APK (without bundled Java 8 runtime — smaller APK)
+./gradlew :app_pojavlauncher:assembleNoruntimeDebug
 
-4. **Build GLFW stub:** `./gradlew :jre_lwjgl3glfw:build`
+# Build Debug APK (with bundled Java 8 runtime)
+./gradlew :app_pojavlauncher:assembleFullDebug
 
-5. **Build the launcher:** `./gradlew :app_pojavlauncher:assembleDebug`
-   * If you are building on Windows:
-     * Replace `./gradlew` with `.\gradlew.bat`
-     * Make sure `mojoexec`, `sdl`, `glfw` are symlinked into `app_pojavlauncher/src/main/jni/`
+# Build Release APK (uses pojav_release.jks if present, otherwise falls back to debug.keystore)
+./gradlew :app_pojavlauncher:assembleFullRelease
+```
 
-## Current Roadmap
+Optional environment variables:
+- `CURSEFORGE_API_KEY` — enables CurseForge search/modpack downloads (falls back gracefully when absent).
+- `POJAV_KEYSTORE_PASSWORD` — password for `app_pojavlauncher/pojav_release.jks` when producing signed release APKs.
 
-- [x] OpenJDK 8 Mobile port: ARM32, ARM64, x86, x86_64
-- [x] OpenJDK 17 Mobile port: ARM32, ARM64, x86, x86_64
-- [x] OpenJDK 21 Mobile port: ARM32, ARM64, x86, x86_64
-- [x] Headless mod installer
-- [x] Mod installer with GUI
-- [x] OpenGL in OpenJDK environment
-- [x] OpenAL (works on most devices)
-- [x] Support for Minecraft 1.12.2 and below
-- [x] Support for Minecraft 1.13 and above
-- [x] Support for Minecraft 1.17 (22w13a) and above
-- [x] Game surface zooming
-- [x] New input pipe rewritten to native code
-- [x] Rewritten entire controls system
-- [x] Instance system in favor of profiles
-- [x] Out-of-the-box 1.21.5 support
-- [x] mrpack/CurseForge zip import
-- [x] LTW: enable compute shader/image extensions
-- [ ] LTW: resolve issues with Create
-- [ ] LTW: switch to a color-renderable format for framebuffers
-- [ ] Add [MobileGL](https://github.com/MobileGL-Dev/MobileGL) for Mali devices
-- [ ] Modpack/mod management tool
-- [ ] MMC-compatible instance import
-- [ ] Vintage Story support
-- [ ] Implement common native library standard
-- [ ] Patch-on-dlopen for mod native libraries
-- [ ] More to come!
+---
 
-## Known Issues
+## Project Structure
 
-See our [issue tracker](https://github.com/TeamPojavLauncher/PojavLauncher/issues) for a list of known issues and their current status.
+```text
+app_pojavlauncher/src/main/
+├── java/net/kdt/pojavlaunch/
+│   ├── infinity/
+│   │   ├── core/    # Branding, prefs, UI kit, toasts, ZIP helper, NBT reader, mod inspector,
+│   │   │            # SLP server pinger, download queue, 3D skin renderer, crash analyzer, etc.
+│   │   └── ui/      # 12-tab horizontal fragments (Home, Versions, Mods, Modpacks, Accounts,
+│   │                # Skin Studio, Worlds, Servers, Downloads, Files, Tools, Settings, About)
+│   ├── authenticator/  # Official Microsoft OAuth, Ely.by, and local accounts
+│   ├── game/           # GameActivity, OpenGL/Vulkan renderer integration
+│   ├── instances/      # Profile/instance storage & installer hooks
+│   ├── modloaders/     # Fabric, Forge, NeoForge, Quilt, OptiFine, Modrinth/CurseForge APIs
+│   ├── multirt/        # Multi-version OpenJDK runtime manager
+│   └── utils/jre/      # GameRunner & JVM launcher
+├── jni/                # Native C/C++ launcher & JNI bridge (CMake)
+└── res/                # Infinity icons, hero art, drawables, themes, layouts, strings
+```
 
-## FAQ
+---
 
-See our [wiki](https://pojav.ru/) for more information. (Currently an outdated wiki.) 
+## License & Acknowledgments
 
-## Contributing
+Infinity Launcher is distributed under the **GNU Lesser General Public License v3.0 (LGPL-3.0)** — see [`LICENSE`](LICENSE).  
+Built upon the open-source work of **PojavLauncherTeam**, **MojoLauncher**, and numerous open-source projects — full credits and license notices are in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) and inside the app under **Settings → About Infinity**.
 
-Contributions are welcome! We welcome any type of contribution, not only code. For example, you can help improve the [wiki](https://pojavlauncherteam.github.io/), contribute to the [translations](https://crowdin.com/project/pojavlauncher), or submit bug reports and feature requests.
-
-Any code change should be submitted as a pull request. The description should explain what the code does and give steps to execute it.
-
-## Support
-
-For support, please join our [Discord server](https://discord.gg/2HYpzs4gZT).
-
-## License
-
-PojavLauncher is licensed under [GNU LGPLv3](https://github.com/PojavLauncherTeam/PojavLauncher/blob/v3_openjdk/LICENSE).
-
-## Credits & Dependencies
-
-- [Boardwalk](https://github.com/zhuowei/Boardwalk) (JVM Launcher): Unknown License / [Apache License 2.0](https://github.com/zhuowei/Boardwalk/blob/master/LICENSE) or [GNU GPLv2](https://github.com/zhuowei/Boardwalk/blob/master/LICENSE)
-- [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher): [GNU LGPLv3 License](https://github.com/PojavLauncherTeam/PojavLauncher/blob/v3_openjdk/LICENSE)
-- [MojoLauncher](https://github.com/MojoLauncher/MojoLauncher): [GNU LGPLv3 License](https://github.com/MojoLauncher/MojoLauncher/blob/v3_openjdk/LICENSE)
-- [Amethyst](https://github.com/AngelAuraMC/Amethyst-Android): [GNU LGPLv3 License](https://github.com/AngelAuraMC/Amethyst-Android/blob/v3_openjdk/LICENSE)
-- Android Support Libraries: [Apache License 2.0](https://android.googlesource.com/platform/prebuilts/maven_repo/android/+/master/NOTICE.txt)
-- [OpenJDK](https://github.com/PojavLauncherTeam/openjdk-multiarch-jdk8u): [GNU GPLv2 License](https://openjdk.java.net/legal/gplv2+ce.html)
-- [GL4ES](https://github.com/PojavLauncherTeam/gl4es): [MIT License](https://github.com/ptitSeb/gl4es/blob/master/LICENSE)
-- [Holy GL4ES](https://github.com/PojavLauncherTeam/holy-gl4es): [MIT License](https://github.com/PojavLauncherTeam/holy-gl4es/blob/main/LICENSE)
-- [MobileGlues](https://github.com/MobileGL-Dev/MobileGlues): [LGPL-2.1 License](https://github.com/MobileGL-Dev/MobileGlues/blob/dev-es/LICENSE)
-- [Krypton Wrapper](https://github.com/BZLZHH/NG-GL4ES): [MIT License](https://github.com/BZLZHH/NG-GL4ES/blob/main/LICENSE)
-- [SimpleFPEWrapper](https://github.com/MobileGL-Dev/SimpleFPEWrapper): [GNU LGPLv3 License](https://github.com/MobileGL-Dev/SimpleFPEWrapper/blob/main/LICENSE)
-- [Mesa 3D Graphics Library](https://gitlab.freedesktop.org/mesa/mesa): [MIT License](https://docs.mesa3d.org/license.html)
-- [LWJGL3](https://github.com/MojoLauncher/lwjgl3): [BSD-3 License](https://github.com/LWJGL/lwjgl3/blob/master/LICENSE.md)
-- [GLFW](https://github.com/MojoLauncher/glfw): [zlib license](https://github.com/MojoLauncher/glfw/blob/glfw34/LICENSE.md)
-- [SDL](https://github.com/MojoLauncher/MojoSDL): [zlib license](https://github.com/MojoLauncher/MojoSDL/blob/main/LICENSE.txt)
-- [LWJGL2-GLFW](https://github.com/MojoLauncher/lwjgl2-glfw): 3-Clause BSD license
-- [mojoexec](https://github.com/MojoLauncher/mojoexec): [MIT License](https://github.com/MojoLauncher/mojoexec/blob/master/LICENSE)
-- [pro-grade](https://github.com/pro-grade/pro-grade) (Java sandboxing security manager): [Apache License 2.0](https://github.com/pro-grade/pro-grade/blob/master/LICENSE.txt)
-- [bhook](https://github.com/bytedance/bhook) (Exit code trapping): [MIT License](https://github.com/bytedance/bhook/blob/main/LICENSE)
-- [Authlib-Injector](https://github.com/yushijinhun/authlib-injector) (Authorization via ely.by): [AGPL-3.0](https://github.com/yushijinhun/authlib-injector/blob/develop/LICENSE)
-- [OpenAL-Soft](https://github.com/kcat/openal-soft): [GNU LIBRARY GENERAL PUBLIC LICENSE](https://github.com/kcat/openal-soft/blob/master/COPYING) and [modified PFFFT](https://github.com/kcat/openal-soft/blob/master/LICENSE-pffft)
-- [oboe](https://github.com/google/oboe): [Apache License 2.0](https://github.com/google/oboe/blob/main/LICENSE)
-- Thanks to [Mineskin](https://mineskin.eu/) and [MCHeads](https://mc-heads.net) for providing Minecraft avatars
-
-## Roadmap
-
-We are currently focusing on:
-
-* Exploring new rendering technologies.
-
-Future plans include:
-
-* Improving stability and performance.
-* Enhancing the mod installation experience.
-
-We welcome community feedback and suggestions for our roadmap. Please feel free to open a feature request in our [issue tracker](https://github.com/TeamPojavLauncher/PojavLauncher/issues).
+> **Disclaimer:** NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.

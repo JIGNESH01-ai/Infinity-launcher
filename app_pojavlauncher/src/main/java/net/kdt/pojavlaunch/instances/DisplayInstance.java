@@ -15,7 +15,15 @@ public class DisplayInstance {
     protected DisplayInstance() {
     }
 
-    protected File getInstanceIconLocation() {
+    public String getDirectoryName() {
+        return mInstanceRoot != null ? mInstanceRoot.getName() : "";
+    }
+
+    public File getInstanceRoot() {
+        return mInstanceRoot;
+    }
+
+    public File getInstanceIconLocation() {
         return new File(mInstanceRoot, "icon.webp");
     }
 

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inf_launcher_name" translatable="false">Infinity Launcher</string>
+    <string name="inf_creator_name" translatable="false">JIGNESHGAMING</string>
+    <string name="inf_made_by">Made by JIGNESHGAMING</string>
+    <string name="inf_tagline">Minecraft Java, Anywhere.</string>
+    <string name="inf_youtube_url" translatable="false">https://www.youtube.com/@JIGNESH_GAMING-k7j</string>
+    <string name="inf_instagram_url" translatable="false">https://www.instagram.com/_jignesh_734?fqnt=MWhrenJnZTMwNzdn</string>
+    <string name="inf_discord_url" translatable="false">https://discord.gg/nyn75Un9MR</string>
+    <string name="inf_github_url" translatable="false">https://github.com/JIGNESH01-ai/Infinity-launcher</string>
+
+    <string name="inf_nav_home">HOME</string>
+    <string name="inf_nav_versions">VERSIONS</string>
+    <string name="inf_nav_mods">MODS</string>
+    <string name="inf_nav_modpacks">MODPACKS</string>
+    <string name="inf_nav_accounts">ACCOUNTS</string>
+    <string name="inf_nav_skins">SKINS</string>
+    <string name="inf_nav_worlds">WORLDS</string>
+    <string name="inf_nav_servers">SERVERS</string>
+    <string name="inf_nav_downloads">DOWNLOADS</string>
+    <string name="inf_nav_files">FILES</string>
+    <string name="inf_nav_tools">TOOLS</string>
+    <string name="inf_nav_settings">SETTINGS</string>
+
+    <string name="inf_about_title">About Infinity Launcher</string>
+    <string name="inf_about_summary">Version, creator JIGNESHGAMING, community links &amp; licenses</string>
+    <string name="inf_link_open_failed">Could not open %1$s. No compatible app found.</string>
+    <string name="inf_offline_disclaimer">Offline accounts are UNOFFICIAL local profiles. They are not authenticated by Microsoft or Mojang and cannot join official online-mode servers.</string>
+    <string name="inf_mojang_disclaimer">NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</string>
+    <string name="inf_initializing">Initializing Infinity Engine…</string>
+</resources>

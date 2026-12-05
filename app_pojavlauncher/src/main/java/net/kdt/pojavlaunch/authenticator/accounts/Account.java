@@ -30,10 +30,19 @@ public class Account {
     public boolean isMicrosoft = false;
     public String refreshToken = "0";
     public String xuid;
+    public String gamertag;
     public long expiresAt;
     private transient Bitmap mFaceCache;
 
     protected Account() {}
+
+    public String getSaveFileName() {
+        return mSaveLocation != null ? mSaveLocation.getName() : null;
+    }
+
+    public void clearSkinFaceCache() {
+        mFaceCache = null;
+    }
 
     public void updateSkinFace() {
         String skinFaceUrlTemplate = authType.skinUrl;

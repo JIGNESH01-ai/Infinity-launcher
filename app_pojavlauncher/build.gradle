@@ -18,7 +18,7 @@ static def getDateSeconds() {
 }
 
 def getVersionName = {
-    String semVer = "1.2"
+    String semVer = "1.0.0"
 
     def taskNames = project.gradle.startParameter.taskNames
             .collect { it.toLowerCase() }
@@ -45,12 +45,10 @@ def getVersionName = {
     def dateToday = getDate()
 
     if (currentBranch == null || latestCommit == null) {
-        return "LOCAL-${dateToday}-${buildLabel}-${semVer}"
+        return "infinity-${semVer}-${dateToday}-${buildLabel}"
     } else {
-        def branchName = currentBranch.getName()
         def commitAbbreviation = latestCommit.abbreviatedId
-
-        return "pojav-legacy-${dateToday}-${commitAbbreviation}-${branchName}-${buildLabel}-${semVer}"
+        return "infinity-${semVer}-${dateToday}-${commitAbbreviation}-${buildLabel}"
     }
 }
 
@@ -115,14 +113,18 @@ android {
     }
 
     defaultConfig {
-        applicationId "net.kdt.pojavlaunch"
-        minSdkVersion 23
+        applicationId "com.jigneshgaming.infinitylauncher"
+        minSdkVersion 28
         targetSdkVersion 36
         versionCode getDateSeconds()
         versionName getVersionName()
         multiDexEnabled false //important
         resValue 'string', 'curseforge_api_key', getCFApiKey()
-        resValue 'string', 'group_id', 'net.kdt'
+        resValue 'string', 'group_id', 'com.jigneshgaming'
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
     }
 
     flavorDimensions  = ["runtime"]
@@ -145,10 +147,10 @@ android {
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.customDebug
-            resValue "string", "app_name", "PojavLauncher (Debug)"
-            resValue "string", "app_short_name", "PojavLauncher (Debug)"
-            resValue 'string', 'application_package', 'net.kdt.pojavlaunch.debug'
-            resValue 'string', 'storageProviderAuthorities', 'net.kdt.pojavlaunch.scoped.gamefolder.debug'
+            resValue "string", "app_name", "Infinity Launcher (Debug)"
+            resValue "string", "app_short_name", "Infinity (Debug)"
+            resValue 'string', 'application_package', 'com.jigneshgaming.infinitylauncher.debug'
+            resValue 'string', 'storageProviderAuthorities', 'com.jigneshgaming.infinitylauncher.scoped.gamefolder.debug'
         }
         proguard {
             initWith debug
@@ -165,11 +167,11 @@ android {
             // Don't set to true or java.awt will be a.a or something similar.
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.customRelease
-            resValue "string", "app_name", "PojavLauncher (Minecraft: Java Edition for Android)"
-            resValue "string", "app_short_name", "PojavLauncher"
-            resValue 'string', 'application_package', 'net.kdt.pojavlaunch'
-            resValue 'string', 'storageProviderAuthorities', 'net.kdt.pojavlaunch.scoped.gamefolder'
+            signingConfig file("pojav_release.jks").exists() ? signingConfigs.customRelease : signingConfigs.customDebug
+            resValue "string", "app_name", "Infinity Launcher"
+            resValue "string", "app_short_name", "Infinity Launcher"
+            resValue 'string', 'application_package', 'com.jigneshgaming.infinitylauncher'
+            resValue 'string', 'storageProviderAuthorities', 'com.jigneshgaming.infinitylauncher.scoped.gamefolder'
         }
         gplay {
             initWith release
@@ -178,12 +180,12 @@ android {
         }
         pubRelease {
             initWith release
-            signingConfig signingConfigs.customDebug // WIP, changeme
+            signingConfig signingConfigs.customDebug
             applicationIdSuffix '.pub'
-            resValue "string", "app_name", "PojavLauncher (Nightly)"
-            resValue "string", "app_short_name", "PojavLauncher (Nightly)"
-            resValue 'string', 'application_package', 'net.kdt.pojavlaunch.pub'
-            resValue 'string', 'storageProviderAuthorities', 'net.kdt.pojavlaunch.pub.scoped.gamefolder'
+            resValue "string", "app_name", "Infinity Launcher (Nightly)"
+            resValue "string", "app_short_name", "Infinity (Nightly)"
+            resValue 'string', 'application_package', 'com.jigneshgaming.infinitylauncher.pub'
+            resValue 'string', 'storageProviderAuthorities', 'com.jigneshgaming.infinitylauncher.pub.scoped.gamefolder'
             matchingFallbacks += List.of("release")
         }
     }
@@ -398,4 +400,7 @@ dependencies {
     // implementation 'net.sourceforge.streamsupport:streamsupport-cfuture:1.7.0'
 
     implementation fileTree(dir: 'libs', include: ['*.jar', '*.aar'])
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
 }

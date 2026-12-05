@@ -60,6 +60,7 @@ public class MicrosoftBackgroundLogin implements BackgroundLogin{
     public String mcToken;
     public String mcUuid;
     public String msXsts;
+    public String msGamertag;
     public boolean doesOwnGame;
     public long expiresAt;
 
@@ -97,10 +98,12 @@ public class MicrosoftBackgroundLogin implements BackgroundLogin{
 
     private void fillAccount(Account acc) {
         acc.xuid = msXsts;
+        if (msGamertag != null && !msGamertag.isEmpty()) acc.gamertag = msGamertag;
         acc.accessToken = mcToken;
         acc.username = mcName;
         acc.profileId = mcUuid;
         acc.authType = AuthType.MICROSOFT;
+        acc.isMicrosoft = true;
         acc.refreshToken = msRefreshToken;
         acc.expiresAt = expiresAt;
         acc.updateSkinFace();
@@ -198,7 +201,10 @@ public class MicrosoftBackgroundLogin implements BackgroundLogin{
 
         if(conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
             JSONObject jo = new JSONObject(Tools.read(conn.getInputStream()));
-            String uhs = jo.getJSONObject("DisplayClaims").getJSONArray("xui").getJSONObject(0).getString("uhs");
+            JSONObject xui0 = jo.getJSONObject("DisplayClaims").getJSONArray("xui").getJSONObject(0);
+            String uhs = xui0.getString("uhs");
+            String gtg = xui0.optString("gtg", "");
+            if (!gtg.isEmpty()) msGamertag = gtg;
             String token = jo.getString("Token");
             conn.disconnect();
             Log.i("MicrosoftLogin","Xbl Xsts = " + token + "; Uhs = " + uhs);

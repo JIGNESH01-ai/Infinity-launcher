@@ -70,7 +70,7 @@
 			android:id="@+id/main_loading_screen"
 			android:layout_width="match_parent"
 			android:layout_height="match_parent"
-			android:background="#BB000000"
+			android:background="#EE090B10"
 			android:visibility="visible"
 			>
 
@@ -82,27 +82,56 @@
 				android:gravity="center"
 				android:orientation="vertical">
 
+				<ImageView
+					android:layout_width="64dp"
+					android:layout_height="64dp"
+					android:layout_marginBottom="10dp"
+					android:src="@drawable/ic_infinity_emblem"
+					android:contentDescription="@string/inf_launcher_name" />
+
+				<TextView
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:letterSpacing="0.14"
+					android:text="INFINITY LAUNCHER"
+					android:textColor="@color/inf_accent_glow"
+					android:textSize="12sp"
+					android:textStyle="bold" />
+
 				<ProgressBar
 					android:id="@+id/main_loading_screen_progress"
-					android:layout_width="24dp"
-					android:layout_height="24dp"
+					android:layout_width="28dp"
+					android:layout_height="28dp"
+					android:layout_marginTop="10dp"
+					android:indeterminateTint="@color/inf_accent"
 					android:indeterminate="true" />
 
 				<TextView
 					android:id="@+id/main_loading_screen_text"
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
+					android:layout_marginTop="8dp"
 					android:text="@string/loading_screen_title"
-					android:textColor="@android:color/white"
-					android:textSize="16sp" />
+					android:textColor="@color/inf_text_primary"
+					android:textSize="15sp"
+					android:textStyle="bold" />
 
 				<TextView
 					android:id="@+id/main_loading_screen_warning"
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
+					android:layout_marginTop="4dp"
 					android:text="@string/loading_screen_warning"
-					android:textColor="@android:color/darker_gray"
-					android:textSize="12sp" />
+					android:textColor="@color/inf_text_secondary"
+					android:textSize="11.5sp" />
+
+				<TextView
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_marginTop="12dp"
+					android:text="@string/inf_made_by"
+					android:textColor="@color/inf_text_muted"
+					android:textSize="10sp" />
 			</LinearLayout>
 		</FrameLayout>
 

@@ -303,7 +303,14 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             Tools.showError(this, th);
         }
         mDrawerPullButton.setVisibility(mControlLayout.hasMenuButton() ? View.GONE : View.VISIBLE);
-        mControlLayout.toggleControlVisible();
+        boolean hideForKb = net.kdt.pojavlaunch.infinity.core.InfinityPrefs.isHideTouchWithKeyboard(this)
+                && getResources().getConfiguration().keyboard == Configuration.KEYBOARD_QWERTY
+                && getResources().getConfiguration().hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO;
+        if (hideForKb) {
+            mControlLayout.setVisibility(View.INVISIBLE);
+        } else {
+            mControlLayout.toggleControlVisible();
+        }
     }
 
     @Override
@@ -365,6 +372,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     protected void onDestroy() {
+        net.kdt.pojavlaunch.infinity.core.InfinityPrefs.flushSessionEnd(this);
         super.onDestroy();
         ContextExecutor.clearActivity();
     }
@@ -374,6 +382,11 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         super.onConfigurationChanged(newConfig);
 
         if(mGyroControl != null) mGyroControl.updateOrientation();
+        if (mControlLayout != null && net.kdt.pojavlaunch.infinity.core.InfinityPrefs.isHideTouchWithKeyboard(this)) {
+            boolean hasHwKb = newConfig.keyboard == Configuration.KEYBOARD_QWERTY
+                    && newConfig.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO;
+            mControlLayout.setVisibility(hasHwKb ? View.INVISIBLE : View.VISIBLE);
+        }
         // Layout resize is practically guaranteed on a configuration change, and `onConfigurationChanged`
         // does not implicitly start a layout. So, request a layout and expect the screen dimensions to be valid after the]
         // post.

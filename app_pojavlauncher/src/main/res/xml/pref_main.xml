@@ -67,6 +67,14 @@
         android:icon="@drawable/ic_px_bell"
         />
 
+    <Preference
+        android:title="@string/inf_about_title"
+        android:summary="@string/inf_about_summary"
+        android:key="infinity_about_screen"
+        android:fragment="net.kdt.pojavlaunch.infinity.ui.AboutInfinityFragment"
+        android:icon="@drawable/ic_inf_info"
+        />
+
 
 
 

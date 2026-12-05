@@ -54,6 +54,9 @@ object AngleProvider {
         "net.kdt.pojavlaunch",
         "net.kdt.pojavlaunch.debug",
         "net.kdt.pojavlaunch.pub",
+        "com.jigneshgaming.infinitylauncher",
+        "com.jigneshgaming.infinitylauncher.debug",
+        "com.jigneshgaming.infinitylauncher.pub",
     )
 
     /**

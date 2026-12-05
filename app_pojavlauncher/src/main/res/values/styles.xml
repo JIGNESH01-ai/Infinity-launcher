@@ -1,15 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Light or not? -->
     <style name="MojoLauncher" parent="@style/Theme.AppCompat.NoActionBar">
         <item name="windowNoTitle">true</item>
         <item name="windowActionBar">false</item>
         <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowBackground">@color/inf_bg_black</item>
         <item name="android:statusBarColor">@color/background_status_bar</item>
-        <item name="android:navigationBarColor">@color/background_app</item>
+        <item name="android:navigationBarColor">@color/inf_bg_black</item>
+        <item name="colorPrimary">@color/inf_accent</item>
+        <item name="colorPrimaryDark">@color/inf_bg_black</item>
+        <item name="colorAccent">@color/inf_accent</item>
+        <item name="colorControlActivated">@color/inf_accent</item>
+        <item name="colorControlHighlight">@color/inf_accent_soft</item>
+        <item name="colorButtonNormal">@color/inf_bg_card_elevated</item>
+        <item name="android:textColorPrimary">@color/inf_text_primary</item>
+        <item name="android:textColorSecondary">@color/inf_text_secondary</item>
+        <item name="alertDialogTheme">@style/Infinity.AlertDialog</item>
+        <item name="android:alertDialogTheme">@style/Infinity.AlertDialog</item>
         <item name="preferenceTheme">@style/PreferenceThemeOverlay.v14.Material</item>
-        <item name="android:textSize">@dimen/_12ssp</item>
-        <item name="dialogCornerRadius">0dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="dialogCornerRadius">12dp</item>
         <item name="android:seekBarStyle">@style/MojoLauncher.SeekBar</item>
         <item name="seekBarStyle">@style/MojoLauncher.SeekBar</item>
         <item name="android:switchStyle">@style/MojoLauncher.Switch</item>
@@ -20,12 +30,38 @@
 
     <style name="MojoLauncher.AppTheme" parent="MojoLauncher"/>
 
+    <style name="Infinity.AppTheme" parent="MojoLauncher.AppTheme"/>
+
+    <style name="Infinity.SplashTheme" parent="MojoLauncher.AppTheme">
+        <item name="android:windowBackground">@color/inf_bg_black</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+
+    <style name="Infinity.AlertDialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="colorAccent">@color/inf_accent</item>
+        <item name="android:windowBackground">@drawable/inf_dialog_bg</item>
+        <item name="android:textColorPrimary">@color/inf_text_primary</item>
+        <item name="android:textColorSecondary">@color/inf_text_secondary</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Infinity.DialogButton.Positive</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Infinity.DialogButton.Neutral</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Infinity.DialogButton.Neutral</item>
+    </style>
+
+    <style name="Infinity.DialogButton.Positive" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textColor">@color/inf_accent_glow</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Infinity.DialogButton.Neutral" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textColor">@color/inf_text_secondary</item>
+    </style>
+
     <style name="MojoLauncher.SeekBar" parent="Widget.AppCompat.SeekBar">
         <item name="android:progressDrawable">@drawable/minepb_progress</item>
         <item name="android:thumb">@drawable/mineknob_on_unfiltered</item>
         <item name="android:thumbOffset">0dp</item>
-        <item name="android:maxHeight">4dp</item>
-        <item name="android:minHeight">4dp</item>
+        <item name="android:maxHeight">5dp</item>
+        <item name="android:minHeight">5dp</item>
     </style>
 
     <style name="MojoLauncher.Switch" parent="Widget.AppCompat.CompoundButton.Switch">
@@ -33,17 +69,18 @@
         <item name="trackTint">@color/mineknob_track_tint</item>
         <item name="trackTintMode">multiply</item>
         <item name="android:thumb">@drawable/mineknob_switch</item>
-        <item name="switchMinWidth">40dp</item>
+        <item name="switchMinWidth">42dp</item>
     </style>
 
     <style name="MojoLauncher.Button" parent="Widget.AppCompat.Button">
         <item name="android:background">@drawable/button_flat</item>
+        <item name="android:textColor">@color/inf_text_primary</item>
+        <item name="android:textAllCaps">false</item>
     </style>
 
     <style name="MojoLauncher.Button.Toggle" parent="MojoLauncher.Button">
         <item name="android:background">@drawable/button_flat_toggle</item>
     </style>
-
 
     <style name="LauncherFragment_Divider">
         <item name="android:layout_width">@dimen/padding_tiny</item>
@@ -61,8 +98,8 @@
 
     <style name="ThickDivider">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">@dimen/_1sdp</item>
-        <item name="android:background">?android:attr/listDivider</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:background">@color/inf_border_subtle</item>
     </style>
 
     <item name="dimension_tracker" type="id" />

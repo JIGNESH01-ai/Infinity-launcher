@@ -4,7 +4,6 @@ import static net.kdt.pojavlaunch.prefs.LauncherPreferences.PREF_ZINK_PREFER_SYS
 
 import android.content.Context;
 import android.util.ArrayMap;
-import android.content.Context;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -185,6 +184,17 @@ public class GameRunner {
                                   Instance instance, String versionId, File[] classpath, GameRenderer gameRenderer) throws Throwable {
         if(!performAuthPing(activity, account)) account = account.toLocal();
 
+        // Apply per-instance / per-version / safe auto RAM allocation before checks & JVM launch
+        int resolvedRam = net.kdt.pojavlaunch.infinity.core.InfinityPrefs.resolveEffectiveRamMb(
+                activity, instance.getDirectoryName(), versionId);
+        if (resolvedRam >= 256) {
+            LauncherPreferences.PREF_RAM_ALLOCATION = resolvedRam;
+        }
+        String instLabel = Tools.isValidString(instance.name) ? instance.name : versionId;
+        net.kdt.pojavlaunch.infinity.core.InfinityPrefs.pushRecentInstance(activity, instance.getDirectoryName());
+        net.kdt.pojavlaunch.infinity.core.InfinityPrefs.pushRecentVersion(activity, versionId);
+        net.kdt.pojavlaunch.infinity.core.InfinityPrefs.markSessionStart(activity, instLabel, versionId);
+
         int freeDeviceMemory = Tools.getFreeDeviceMemory(activity);
         int localeString;
         int freeAddressSpace = Architecture.is32BitsDevice() ? Tools.getMaxContinuousAddressSpaceSize() : -1;
@@ -276,7 +286,35 @@ public class GameRunner {
 
         // Pre-process specific files
         disableSplash(gamedir);
-        List<String> launchArgs = getMoJsonClientArgs(account, versionInfo, gamedir);
+        List<String> launchArgs = new ArrayList<>(getMoJsonClientArgs(account, versionInfo, gamedir));
+
+        // Append user-defined custom game launch arguments if configured
+        String extraGameArgs = net.kdt.pojavlaunch.infinity.core.InfinityPrefs.getCustomGameArgs(activity);
+        if (Tools.isValidString(extraGameArgs)) {
+            launchArgs.addAll(JREUtils.parseJavaArguments(extraGameArgs));
+        }
+
+        // Handle pending Quick Join multiplayer server from Infinity Server Manager
+        String pendingServer = net.kdt.pojavlaunch.infinity.core.InfinityPrefs.consumePendingQuickJoinServer(activity);
+        if (Tools.isValidString(pendingServer)) {
+            boolean supportsQuickPlay = false;
+            try {
+                Date relDate = DateUtils.getOriginalReleaseDate(versionInfo);
+                supportsQuickPlay = relDate != null && !DateUtils.dateBefore(relDate, 2023, 3, 5);
+            } catch (Exception ignored) {}
+            if (supportsQuickPlay) {
+                launchArgs.add("--quickPlayMultiplayer");
+                launchArgs.add(pendingServer);
+            } else {
+                int colon = pendingServer.lastIndexOf(':');
+                String host = colon > 0 ? pendingServer.substring(0, colon) : pendingServer;
+                String port = colon > 0 ? pendingServer.substring(colon + 1) : "25565";
+                launchArgs.add("--server");
+                launchArgs.add(host);
+                launchArgs.add("--port");
+                launchArgs.add(port);
+            }
+        }
 
         // Select the appropriate openGL version
         OldVersionsUtils.selectOpenGlVersion(versionInfo);
@@ -379,6 +417,7 @@ public class GameRunner {
             }
         }
 
+        net.kdt.pojavlaunch.infinity.core.InfinityPrefs.flushSessionEnd(activity);
         Tools.restartLauncherActivity(activity);
         Tools.fullyExit();
     }

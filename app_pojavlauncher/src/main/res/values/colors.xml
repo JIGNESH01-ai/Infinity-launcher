@@ -3,16 +3,53 @@
     <color name="control_button_color">#4CC4C4C4</color>
     <color name="control_button_pressed_color">#4D000000</color>
 
-    <color name="minebutton_color">#57CC33</color>
-    <color name="minebutton_secondary">#2a2a2a</color>
-    <color name="background_app">#181818</color>
-    <color name="divider">@color/background_overlay</color>
-    <color name="background_overlay">#464646</color>
-    <color name="background_status_bar">#242424</color>
-    <color name="background_bottom_bar">#232323</color>
-    <color name="icon_outline_color">#FFFFFF</color>
+    <!-- Core theme hooks (mapped to Infinity Electric Blue & Dark Graphite) -->
+    <color name="minebutton_color">#1E88FF</color>
+    <color name="minebutton_secondary">#1E2535</color>
+    <color name="background_app">#0D1017</color>
+    <color name="divider">#232C3F</color>
+    <color name="background_overlay">#2A3449</color>
+    <color name="background_status_bar">#090B10</color>
+    <color name="background_bottom_bar">#121722</color>
+    <color name="icon_outline_color">#E2E8F0</color>
 
-    <color name="primary_text">#FFFFFF</color>
-    <color name="secondary_text">#B2B2B2</color>
+    <color name="primary_text">#F8FAFC</color>
+    <color name="secondary_text">#94A3B8</color>
     <color name="mg_error">#FF5449</color>
+
+    <!-- Infinity Launcher Design Tokens -->
+    <color name="inf_bg_black">#090B10</color>
+    <color name="inf_bg_amoled">#000000</color>
+    <color name="inf_bg_primary">#0D1017</color>
+    <color name="inf_bg_sidebar">#0A0D14</color>
+    <color name="inf_bg_surface">#121722</color>
+    <color name="inf_bg_card">#171D2B</color>
+    <color name="inf_bg_card_elevated">#1E2638</color>
+    <color name="inf_bg_input">#0F141F</color>
+    <color name="inf_border">#263147</color>
+    <color name="inf_border_subtle">#1C2436</color>
+
+    <color name="inf_accent">#1E88FF</color>
+    <color name="inf_accent_glow">#38BDF8</color>
+    <color name="inf_accent_pressed">#0F6AD8</color>
+    <color name="inf_accent_soft">#221E88FF</color>
+    <color name="inf_accent_border">#661E88FF</color>
+
+    <color name="inf_text_primary">#F8FAFC</color>
+    <color name="inf_text_secondary">#94A3B8</color>
+    <color name="inf_text_muted">#64748B</color>
+
+    <color name="inf_success">#22C55E</color>
+    <color name="inf_success_soft">#2422C55E</color>
+    <color name="inf_warning">#F59E0B</color>
+    <color name="inf_warning_soft">#24F59E0B</color>
+    <color name="inf_danger">#EF4444</color>
+    <color name="inf_danger_soft">#24EF4444</color>
+    <color name="inf_purple">#A78BFA</color>
+    <color name="inf_purple_soft">#24A78BFA</color>
+
+    <!-- Official Social Brand Colors -->
+    <color name="inf_social_youtube">#FF0033</color>
+    <color name="inf_social_instagram">#E1306C</color>
+    <color name="inf_social_discord">#5865F2</color>
 </resources>
