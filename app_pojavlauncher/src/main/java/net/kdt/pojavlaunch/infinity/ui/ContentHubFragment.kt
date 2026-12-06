@@ -1118,7 +1118,7 @@ class ContentHubFragment : Fragment() {
                     title = "Shader: ${hit.title}",
                     url = ver.fileUrl,
                     destFile = File(dir, ver.fileName),
-                    category = DownloadCenterManager.Category.SHADER,
+                    category = DownloadCenterManager.Category.SHADER_PACK,
                     expectedSha1 = ver.sha1
                 ) {
                     InfinityToast.success(ctx, "Installed shader: ${ver.fileName}")

@@ -967,7 +967,7 @@ open class HomeDashboardFragment : Fragment() {
                 InfinityDesignStore.WidgetType.ACCOUNT_INFO.id ->
                     acc?.username ?: "Not signed in"
                 InfinityDesignStore.WidgetType.PLAYTIME.id ->
-                    InfinityUi.formatDuration(PlaytimeTracker.totalPlaytimeSeconds())
+                    InfinityUi.formatDuration(InfinityPrefs.getTotalPlaytimeSeconds(ctx))
                 InfinityDesignStore.WidgetType.DOWNLOAD_PROGRESS.id ->
                     if (qActive > 0) "$qActive active task(s)" else "Idle"
                 InfinityDesignStore.WidgetType.LAST_WORLD.id ->
