@@ -34,6 +34,12 @@ class SkinRenderer3DView @JvmOverloads constructor(
     private var showOverlays: Boolean = true
     private var showCape: Boolean = false
     private var animateWalk: Boolean = true
+    private var animStyle: String = "IDLE_WALK" // IDLE_WALK, SLOW_SPIN, BREATHE, STATIC
+    private var animSpeed: Float = 1.0f
+    private var glowColor: Int = Color.rgb(30, 136, 255)
+    private var showPedestal: Boolean = true
+    private var touchInteractive: Boolean = true
+    private var pausedByLifecycle: Boolean = false
 
     private var yawDeg: Float = -24f
     private var pitchDeg: Float = 10f
@@ -76,13 +82,54 @@ class SkinRenderer3DView @JvmOverloads constructor(
 
     private val animRunnable = object : Runnable {
         override fun run() {
-            if (animateWalk && isAttachedToWindow && visibility == VISIBLE) {
-                animPhase += 0.06f
-                if (!isDragging) yawDeg = (yawDeg + 0.35f) % 360f
+            if (animateWalk && !pausedByLifecycle && animStyle != "STATIC" && isAttachedToWindow && visibility == VISIBLE) {
+                animPhase += 0.055f * animSpeed
+                if (!isDragging) {
+                    when (animStyle) {
+                        "SLOW_SPIN" -> yawDeg = (yawDeg + 0.55f * animSpeed) % 360f
+                        "IDLE_WALK" -> yawDeg = (yawDeg + 0.28f * animSpeed) % 360f
+                        "BREATHE" -> yawDeg = -18f + sin((animPhase * 0.4f).toDouble()).toFloat() * 14f
+                    }
+                }
                 invalidate()
                 postDelayed(this, 33L)
             }
         }
+    }
+
+    fun setAnimationStyle(style: String, speed: Float = 1.0f) {
+        animStyle = style
+        animSpeed = speed.coerceIn(0.25f, 2.5f)
+        animateWalk = style != "STATIC"
+        removeCallbacks(animRunnable)
+        if (animateWalk && !pausedByLifecycle && isAttachedToWindow) post(animRunnable)
+        invalidate()
+    }
+
+    fun setGlowColor(color: Int) {
+        glowColor = color
+        gridPaint.color = Color.argb(56, Color.red(color), Color.green(color), Color.blue(color))
+        invalidate()
+    }
+
+    fun setShowPedestal(show: Boolean) {
+        showPedestal = show
+        invalidate()
+    }
+
+    fun setTouchInteractive(enabled: Boolean) {
+        touchInteractive = enabled
+    }
+
+    fun setPaused(paused: Boolean) {
+        pausedByLifecycle = paused
+        removeCallbacks(animRunnable)
+        if (!paused && animateWalk && animStyle != "STATIC" && isAttachedToWindow) post(animRunnable)
+    }
+
+    fun setZoom(value: Float) {
+        zoom = value.coerceIn(0.6f, 2.2f)
+        invalidate()
     }
 
     fun setSkin(bitmap: Bitmap?, slim: Boolean = isSlimModel) {
@@ -161,6 +208,7 @@ class SkinRenderer3DView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!touchInteractive) return false
         scaleDetector.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -194,28 +242,46 @@ class SkinRenderer3DView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        // Subtle electric-blue stage glow underneath character
+        // Subtle themed stage glow underneath character
         val cx = w * 0.5f
         val cy = h * 0.5f
-        glowPaint.shader = RadialGradient(
-            cx, h * 0.80f, (minOf(w, h) * 0.45f).coerceAtLeast(10f),
-            Color.argb(65, 30, 136, 255),
-            Color.TRANSPARENT,
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawCircle(cx, h * 0.80f, minOf(w, h) * 0.45f, glowPaint)
+        if (showPedestal) {
+            glowPaint.shader = RadialGradient(
+                cx, h * 0.80f, (minOf(w, h) * 0.45f).coerceAtLeast(10f),
+                Color.argb(72, Color.red(glowColor), Color.green(glowColor), Color.blue(glowColor)),
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(cx, h * 0.80f, minOf(w, h) * 0.45f, glowPaint)
 
-        // Subtle pedestal ellipse
-        val rx = minOf(w, h) * 0.28f * zoom
-        val ry = rx * 0.28f
-        canvas.drawOval(cx - rx, h * 0.82f - ry, cx + rx, h * 0.82f + ry, gridPaint)
+            // Subtle pedestal ellipse
+            val rx = minOf(w, h) * 0.28f * zoom
+            val ry = rx * 0.26f
+            canvas.drawOval(cx - rx, h * 0.83f - ry, cx + rx, h * 0.83f + ry, gridPaint)
+        } else {
+            // Soft ground shadow only so character floats naturally inside Minecraft biome background
+            glowPaint.shader = RadialGradient(
+                cx, h * 0.84f, (minOf(w, h) * 0.34f).coerceAtLeast(10f),
+                Color.argb(115, 0, 0, 0),
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP
+            )
+            canvas.save()
+            canvas.scale(1f, 0.34f, cx, h * 0.84f)
+            canvas.drawCircle(cx, h * 0.84f, minOf(w, h) * 0.34f, glowPaint)
+            canvas.restore()
+        }
 
         val skin = skinBitmap ?: return
         if (skin.isRecycled) return
         val isLegacy = skin.height == skin.width / 2
 
         val armW = if (isSlimModel) 3f else 4f
-        val swing = if (animateWalk) sin(animPhase.toDouble()).toFloat() * 0.35f else 0f
+        val swing = when {
+            !animateWalk || animStyle == "STATIC" -> 0f
+            animStyle == "BREATHE" -> sin(animPhase.toDouble()).toFloat() * 0.08f
+            else -> sin(animPhase.toDouble()).toFloat() * 0.32f
+        }
 
         val quads = ArrayList<Quad>(96)
 

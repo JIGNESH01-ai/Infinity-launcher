@@ -10,6 +10,7 @@ object InfinityToast {
 
     @JvmStatic
     fun show(context: Context?, message: String, level: Level = Level.INFO) {
+        NotificationCenterStore.record(message, level.name)
         if (context == null) return
         Tools.runOnUiThread {
             if (context is LauncherActivity && InfinityPrefs.isBannerNotificationsEnabled(context)) {

@@ -10,11 +10,15 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -36,13 +40,20 @@ import net.kdt.pojavlaunch.NewJREUtil
 import net.kdt.pojavlaunch.R
 import net.kdt.pojavlaunch.Tools
 import net.kdt.pojavlaunch.contracts.OpenDocumentWithExtension
+import net.kdt.pojavlaunch.infinity.core.AutoBackupManager
 import net.kdt.pojavlaunch.infinity.core.CrashLogAnalyzer
+import net.kdt.pojavlaunch.infinity.core.DownloadCenterManager
+import net.kdt.pojavlaunch.infinity.core.InfinityBranding
+import net.kdt.pojavlaunch.infinity.core.InfinityDesignStore
 import net.kdt.pojavlaunch.infinity.core.InfinityPrefs
 import net.kdt.pojavlaunch.infinity.core.InfinityToast
 import net.kdt.pojavlaunch.infinity.core.InfinityUi
+import net.kdt.pojavlaunch.infinity.core.ModrinthContentApi
 import net.kdt.pojavlaunch.infinity.core.PerformancePreset
 import net.kdt.pojavlaunch.infinity.core.PlaytimeTracker
+import net.kdt.pojavlaunch.infinity.core.SystemMetricsMonitor
 import net.kdt.pojavlaunch.infinity.core.ZipBackupHelper
+import net.kdt.pojavlaunch.utils.jre.GameRunner
 import net.kdt.pojavlaunch.instances.Instances
 import net.kdt.pojavlaunch.multirt.MultiRTConfigDialog
 import net.kdt.pojavlaunch.multirt.MultiRTUtils
@@ -65,6 +76,7 @@ class ToolsCenterFragment : Fragment() {
         const val TAB_CONTROLS = 2
         const val TAB_LOGS = 3
         const val TAB_DIAGNOSTICS = 4
+        const val TAB_PLUGINS = 5
     }
 
     private data class StorageBucket(val label: String, val bytes: Long)
@@ -73,6 +85,34 @@ class ToolsCenterFragment : Fragment() {
     private lateinit var tabBar: LinearLayout
     private lateinit var contentHost: LinearLayout
     private var selectedLogFile: File? = null
+
+    private var pluginType = ModrinthContentApi.ProjectType.DATAPACK
+    private var pluginQuery = ""
+    private var pluginResults: List<ModrinthContentApi.SearchHit> = emptyList()
+    private var pluginLoading = false
+    private var pluginError: String? = null
+
+    private var liveFpsVal: TextView? = null
+    private var liveCpuVal: TextView? = null
+    private var liveRamVal: TextView? = null
+    private var liveStorVal: TextView? = null
+    private var liveMetaNote: TextView? = null
+    private val metricsHandler = Handler(Looper.getMainLooper())
+    private val metricsTicker = object : Runnable {
+        override fun run() {
+            val ctx = context ?: return
+            if (activeTab == TAB_PERFORMANCE && liveFpsVal != null) {
+                val snap = SystemMetricsMonitor.readSnapshot(ctx)
+                liveFpsVal?.text = if (snap.uiFps > 0) "${snap.uiFps} FPS" else "Measuring…"
+                liveCpuVal?.text = snap.cpuPercent?.let { "$it%" } ?: "N/A"
+                liveRamVal?.text = "${snap.usedRamMb}/${snap.totalRamMb} MB"
+                liveStorVal?.text = "${InfinityUi.formatBytes(snap.freeStorageMb * 1024L * 1024L)}"
+                val batt = if (snap.batteryPct >= 0) "Battery ${snap.batteryPct}%${if (snap.isCharging) " ⚡" else ""}" else "Battery N/A"
+                liveMetaNote?.text = "Real-time probe (${snap.cpuCores} cores, CPU: ${snap.cpuSource}) • RAM ${snap.ramPercent}% (${snap.availRamMb} MB free) • Heap ${snap.appHeapUsedMb}/${snap.appHeapMaxMb} MB • Thermal: ${snap.thermalLabel} • $batt"
+                metricsHandler.postDelayed(this, 1000L)
+            }
+        }
+    }
 
     private val importControlLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -195,11 +235,24 @@ class ToolsCenterFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        SystemMetricsMonitor.startFps(this)
         renderContent()
     }
 
+    override fun onPause() {
+        super.onPause()
+        metricsHandler.removeCallbacks(metricsTicker)
+        SystemMetricsMonitor.stopFps(this)
+    }
+
+    override fun onDestroyView() {
+        metricsHandler.removeCallbacksAndMessages(null)
+        SystemMetricsMonitor.stopFps(this)
+        super.onDestroyView()
+    }
+
     fun selectSubTab(index: Int) {
-        activeTab = index.coerceIn(0, 4)
+        activeTab = index.coerceIn(0, 5)
         if (view != null) renderContent()
     }
 
@@ -234,8 +287,10 @@ class ToolsCenterFragment : Fragment() {
     private fun renderContent() {
         val ctx = context ?: return
         val dp = { v: Int -> InfinityUi.dp(ctx, v) }
+        metricsHandler.removeCallbacks(metricsTicker)
+        liveFpsVal = null; liveCpuVal = null; liveRamVal = null; liveStorVal = null; liveMetaNote = null
         tabBar.removeAllViews()
-        listOf("Performance", "RAM & Java", "Controls", "Logs & Diagnosis", "Diagnostics & Backup")
+        listOf("Performance", "RAM & Java", "Controls", "Logs & Diagnosis", "Diagnostics & Backup", "Plugin Marketplace")
             .forEachIndexed { i, label ->
                 tabBar.addView(InfinityUi.makeChip(ctx, label, activeTab == i) {
                     activeTab = i
@@ -249,6 +304,7 @@ class ToolsCenterFragment : Fragment() {
             TAB_CONTROLS -> renderControlsTab()
             TAB_LOGS -> renderLogsTab()
             TAB_DIAGNOSTICS -> renderDiagnosticsTab()
+            TAB_PLUGINS -> renderPluginsTab()
         }
     }
 
@@ -263,6 +319,61 @@ class ToolsCenterFragment : Fragment() {
         val curRender = MCOptionUtils.get("renderDistance")?.toIntOrNull() ?: curPreset.renderDistance
         val curSim = MCOptionUtils.get("simulationDistance")?.toIntOrNull() ?: curPreset.simulationDistance
         val curRes = (LauncherPreferences.PREF_SCALE_FACTOR * 100f).roundToInt().coerceIn(25, 100)
+
+        // Real-time Smart Performance Monitor (Choreographer FPS + /proc CPU + ActivityManager RAM + StatFs Storage)
+        val liveCard = InfinityUi.makeCard(ctx, accentBorder = true, padH = 12, padV = 10).apply {
+            layoutParams = InfinityUi.marginLp(bottom = dp(10))
+        }
+        liveCard.addView(InfinityUi.makeSectionHeader(
+            ctx,
+            "Smart Performance Monitor (Live)",
+            "Real measured Android hardware telemetry — actual in-game FPS depends on GPU, Minecraft version, mods, and shaders."
+        ))
+        val liveGrid = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = InfinityUi.marginLp(top = dp(8))
+        }
+        fun addLiveBox(title: String, init: String, accent: Int, rightMargin: Boolean): TextView {
+            val tv = TextView(ctx).apply {
+                text = init
+                setTextColor(accent)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                setTypeface(null, Typeface.BOLD)
+            }
+            val box = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(9), dp(7), dp(9), dp(7))
+                background = InfinityUi.roundedBg(InfinityUi.cardElevatedColor(ctx), dp(8).toFloat(), InfinityUi.borderColor(), dp(1))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (rightMargin) this.rightMargin = dp(6)
+                }
+                addView(TextView(ctx).apply {
+                    text = title
+                    setTextColor(InfinityUi.textSecondaryColor())
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
+                    setTypeface(null, Typeface.BOLD)
+                    letterSpacing = 0.08f
+                })
+                addView(tv)
+            }
+            liveGrid.addView(box)
+            return tv
+        }
+        val accentGlow = InfinityDesignStore.active().theme.accentGlowColor
+        liveFpsVal = addLiveBox("LAUNCHER UI FPS", "—", accentGlow, true)
+        liveCpuVal = addLiveBox("CPU USAGE", "—", ContextCompat.getColor(ctx, R.color.inf_success), true)
+        liveRamVal = addLiveBox("DEVICE RAM", "—", Color.WHITE, true)
+        liveStorVal = addLiveBox("FREE STORAGE", "—", Color.parseColor("#38BDF8"), false)
+        liveCard.addView(liveGrid)
+        liveMetaNote = TextView(ctx).apply {
+            text = "Sampling system metrics…"
+            setTextColor(InfinityUi.textSecondaryColor())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+            layoutParams = InfinityUi.marginLp(top = dp(6))
+        }
+        liveCard.addView(liveMetaNote)
+        contentHost.addView(liveCard)
+        metricsHandler.post(metricsTicker)
 
         val statRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1196,5 +1307,299 @@ class ToolsCenterFragment : Fragment() {
             }
         }
         contentHost.addView(sessCard)
+
+        // Automatic Backups Panel (AutoBackupManager)
+        val abCard = InfinityUi.makeCard(ctx, accentBorder = AutoBackupManager.isEnabled(ctx), padH = 14, padV = 12).apply {
+            layoutParams = InfinityUi.marginLp(top = dp(10))
+        }
+        val lastMs = AutoBackupManager.getLastBackupMs(ctx)
+        val lastStr = if (lastMs > 0L) df.format(Date(lastMs)) else "Never"
+        abCard.addView(InfinityUi.makeSectionHeader(
+            ctx,
+            "Automatic Backups",
+            "Saves launcher settings, saved designs, control layouts, and optional worlds to ZIP archives. Last backup: $lastStr"
+        ))
+        val abToggleRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutParams = InfinityUi.marginLp(top = dp(8))
+        }
+        abToggleRow.addView(TextView(ctx).apply {
+            text = "Enable Scheduled Auto-Backup"
+            setTextColor(InfinityUi.textPrimaryColor())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        abToggleRow.addView(Switch(ctx).apply {
+            isChecked = AutoBackupManager.isEnabled(ctx)
+            setOnCheckedChangeListener { _, on ->
+                AutoBackupManager.setEnabled(ctx, on)
+                renderContent()
+            }
+        })
+        abCard.addView(abToggleRow)
+
+        val worldsRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutParams = InfinityUi.marginLp(top = dp(4), bottom = dp(6))
+        }
+        worldsRow.addView(TextView(ctx).apply {
+            text = "Include Active Instance Worlds (Larger ZIP)"
+            setTextColor(InfinityUi.textSecondaryColor())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        worldsRow.addView(Switch(ctx).apply {
+            isChecked = AutoBackupManager.isIncludeWorlds(ctx)
+            setOnCheckedChangeListener { _, on -> AutoBackupManager.setIncludeWorlds(ctx, on) }
+        })
+        abCard.addView(worldsRow)
+
+        val ivRow = HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false }
+        val ivInner = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val curH = AutoBackupManager.getIntervalHours(ctx)
+        listOf(6 to "6h", 12 to "12h", 24 to "24h", 72 to "3 days", 168 to "7 days").forEach { (h, lbl) ->
+            ivInner.addView(InfinityUi.makeChip(ctx, "Every $lbl", curH == h) {
+                AutoBackupManager.setIntervalHours(ctx, h)
+                renderContent()
+            }.apply { layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(5)) })
+        }
+        ivInner.addView(InfinityUi.makePrimaryButton(ctx, "Run Backup Now") {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val res = withContext(Dispatchers.IO) { runCatching { AutoBackupManager.runBackupNow(ctx) } }
+                res.onSuccess { f ->
+                    InfinityToast.success(ctx, "Backup created: ${f.name} (${InfinityUi.formatBytes(f.length())})")
+                    renderContent()
+                }.onFailure { err ->
+                    InfinityToast.error(ctx, "Backup failed: ${err.message}")
+                }
+            }
+        })
+        ivRow.addView(ivInner)
+        abCard.addView(ivRow)
+
+        val savedBackups = AutoBackupManager.listBackups()
+        if (savedBackups.isNotEmpty()) {
+            for (b in savedBackups.take(8)) {
+                val br = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = InfinityUi.marginLp(top = dp(6))
+                    setPadding(dp(8), dp(6), dp(8), dp(6))
+                    background = InfinityUi.roundedBg(InfinityUi.cardElevatedColor(ctx), dp(7).toFloat())
+                }
+                br.addView(TextView(ctx).apply {
+                    text = "${b.file.name}  •  ${InfinityUi.formatBytes(b.sizeBytes)}  •  ${df.format(Date(b.modifiedMs))}"
+                    setTextColor(InfinityUi.textPrimaryColor())
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.2f)
+                    maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                br.addView(InfinityUi.makeSecondaryButton(ctx, "Restore") {
+                    AlertDialog.Builder(ctx)
+                        .setTitle("Restore Backup?")
+                        .setMessage("Extract ${b.file.name} into launcher data? Existing configs & designs with the same name will be replaced.")
+                        .setPositiveButton("Restore") { _, _ ->
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                val res = withContext(Dispatchers.IO) { runCatching { AutoBackupManager.restoreBackup(b.file) } }
+                                res.onSuccess { n ->
+                                    InfinityDesignStore.invalidateCache()
+                                    InfinityToast.success(ctx, "Restored $n files from ${b.file.name}.")
+                                }.onFailure { err ->
+                                    InfinityToast.error(ctx, "Restore failed: ${err.message}")
+                                }
+                            }
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                }.apply { layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(4)) })
+                br.addView(InfinityUi.makeDangerButton(ctx, "Delete") {
+                    b.file.delete()
+                    renderContent()
+                })
+                abCard.addView(br)
+            }
+        }
+        contentHost.addView(abCard)
+    }
+
+    // ==================== 6. PLUGIN MARKETPLACE ====================
+    private fun renderPluginsTab() {
+        val ctx = context ?: return
+        val dp = { v: Int -> InfinityUi.dp(ctx, v) }
+        val theme = InfinityDesignStore.active().theme
+
+        // Companion Native Plugins Status
+        val nativeCard = InfinityUi.makeCard(ctx, accentBorder = true, padH = 14, padV = 11).apply {
+            layoutParams = InfinityUi.marginLp(bottom = dp(9))
+        }
+        val hasFfmpeg = GameRunner.hasFfmpeg(ctx)
+        nativeCard.addView(InfinityUi.makeSectionHeader(
+            ctx,
+            "Plugin Marketplace & Companion Add-ons",
+            "FFmpeg ReplayMod Plugin: ${if (hasFfmpeg) "Installed ✓" else "Not installed"}  •  Browse real Modrinth Datapacks & Server Plugins below."
+        ))
+        val nActs = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = InfinityUi.marginLp(top = dp(7))
+        }
+        nActs.addView(InfinityUi.makeChip(ctx, "Datapacks (Modrinth)", pluginType == ModrinthContentApi.ProjectType.DATAPACK) {
+            pluginType = ModrinthContentApi.ProjectType.DATAPACK
+            pluginResults = emptyList()
+            fetchPlugins()
+        }.apply { layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(6)) })
+        nActs.addView(InfinityUi.makeChip(ctx, "Server Plugins (Modrinth)", pluginType == ModrinthContentApi.ProjectType.PLUGIN) {
+            pluginType = ModrinthContentApi.ProjectType.PLUGIN
+            pluginResults = emptyList()
+            fetchPlugins()
+        }.apply { layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(6)) })
+        nActs.addView(InfinityUi.makeSecondaryButton(ctx, "FFmpeg Plugin Releases") {
+            InfinityBranding.openExternalLink(ctx, "https://github.com/MojoLauncher/FFmpegPlugin/releases", "FFmpeg Plugin")
+        })
+        nativeCard.addView(nActs)
+        contentHost.addView(nativeCard)
+
+        // Search bar
+        val sCard = InfinityUi.makeCard(ctx, padH = 11, padV = 8).apply {
+            layoutParams = InfinityUi.marginLp(bottom = dp(9))
+        }
+        val sRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val et = EditText(ctx).apply {
+            setText(pluginQuery)
+            hint = "Search Modrinth ${pluginType.displayName}…"
+            setHintTextColor(theme.textSecondaryColor)
+            setTextColor(theme.textPrimaryColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            isSingleLine = true
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = InfinityUi.roundedBg(InfinityUi.alphaColor(theme.bgColor, 195), dp(8).toFloat(), theme.borderColor, dp(1))
+            layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { rightMargin = dp(6) }
+        }
+        sRow.addView(et)
+        sRow.addView(InfinityUi.makePrimaryButton(ctx, "Search") {
+            pluginQuery = et.text.toString().trim()
+            fetchPlugins()
+        })
+        sCard.addView(sRow)
+        contentHost.addView(sCard)
+
+        if (pluginResults.isEmpty() && !pluginLoading && pluginError == null) {
+            fetchPlugins()
+            return
+        }
+        if (pluginLoading) {
+            contentHost.addView(ProgressBar(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(24)
+                }
+            })
+            return
+        }
+        pluginError?.let { err ->
+            contentHost.addView(TextView(ctx).apply {
+                text = "Could not load Modrinth results: $err"
+                setTextColor(ContextCompat.getColor(ctx, R.color.inf_danger))
+                setPadding(dp(8), dp(12), dp(8), dp(8))
+            })
+            contentHost.addView(InfinityUi.makePrimaryButton(ctx, "Retry") { fetchPlugins() })
+            return
+        }
+
+        for (hit in pluginResults) {
+            val card = InfinityUi.makeCard(ctx, padH = 11, padV = 9).apply {
+                layoutParams = InfinityUi.marginLp(bottom = dp(6))
+            }
+            val r = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val col = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(8) }
+            }
+            col.addView(TextView(ctx).apply {
+                text = hit.title
+                setTextColor(theme.textPrimaryColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.2f)
+                setTypeface(null, Typeface.BOLD)
+            })
+            col.addView(TextView(ctx).apply {
+                text = "by ${hit.author}  •  ⬇ ${ModrinthContentApi.formatCompactCount(hit.downloads)}"
+                setTextColor(theme.accentGlowColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+            })
+            col.addView(TextView(ctx).apply {
+                text = hit.description
+                maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+                setTextColor(theme.textSecondaryColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            })
+            r.addView(col)
+            r.addView(InfinityUi.makePrimaryButton(ctx, "Download") {
+                downloadPluginHit(hit)
+            })
+            card.addView(r)
+            contentHost.addView(card)
+        }
+    }
+
+    private fun fetchPlugins() {
+        pluginLoading = true
+        pluginError = null
+        if (activeTab == TAB_PLUGINS) renderContent()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val res = runCatching {
+                ModrinthContentApi.search(pluginType, pluginQuery, ModrinthContentApi.SortMode.DOWNLOADS, limit = 16)
+            }
+            pluginLoading = false
+            res.onSuccess { pluginResults = it.hits }
+                .onFailure { pluginError = it.message ?: "Network error" }
+            if (isAdded && activeTab == TAB_PLUGINS) renderContent()
+        }
+    }
+
+    private fun downloadPluginHit(hit: ModrinthContentApi.SearchHit) {
+        val ctx = context ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val versions = runCatching { ModrinthContentApi.getProjectVersions(hit.projectId) }.getOrDefault(emptyList())
+            val latest = versions.firstOrNull { it.fileUrl.isNotBlank() }
+            if (latest == null) {
+                InfinityToast.error(ctx, "No downloadable file found for ${hit.title}.")
+                return@launch
+            }
+            val gd = activeGameDir()
+            val targetDir = if (pluginType == ModrinthContentApi.ProjectType.DATAPACK) {
+                val saves = File(gd, "saves").listFiles { f -> f.isDirectory }?.sortedByDescending { it.lastModified() }.orEmpty()
+                if (saves.isNotEmpty()) {
+                    val names = saves.map { "World: ${it.name}" }.toTypedArray() + "Instance datapacks/"
+                    AlertDialog.Builder(ctx)
+                        .setTitle("Install ${hit.title} to…")
+                        .setItems(names) { _, which ->
+                            val dir = if (which < saves.size) File(saves[which], "datapacks") else File(gd, "datapacks")
+                            dir.mkdirs()
+                            val dest = File(dir, latest.fileName)
+                            DownloadCenterManager.enqueue(
+                                title = "Datapack: ${hit.title} (${latest.versionNumber})",
+                                url = latest.fileUrl,
+                                destFile = dest,
+                                category = DownloadCenterManager.Category.OTHER,
+                                expectedSha1 = latest.sha1
+                            ) {
+                                InfinityToast.success(ctx, "Installed datapack: ${latest.fileName}")
+                            }
+                            InfinityToast.info(ctx, "Downloading ${latest.fileName} → ${dir.parentFile?.name}/${dir.name}")
+                        }.show()
+                    return@launch
+                } else File(gd, "datapacks")
+            } else File(gd, "plugins")
+            targetDir.mkdirs()
+            val dest = File(targetDir, latest.fileName)
+            DownloadCenterManager.enqueue(
+                title = "${pluginType.displayName}: ${hit.title} (${latest.versionNumber})",
+                url = latest.fileUrl,
+                destFile = dest,
+                category = DownloadCenterManager.Category.OTHER,
+                expectedSha1 = latest.sha1
+            ) {
+                InfinityToast.success(ctx, "Installed ${latest.fileName}")
+            }
+            InfinityToast.info(ctx, "Downloading ${latest.fileName} → ${targetDir.name}/")
+        }
     }
 }

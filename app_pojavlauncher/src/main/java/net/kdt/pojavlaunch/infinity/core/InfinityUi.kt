@@ -57,8 +57,69 @@ object InfinityUi {
     fun spScaled(ctx: Context, baseSp: Float): Float = baseSp * InfinityPrefs.getUiScale(ctx)
 
     fun clickFeedback(view: View) {
-        if (InfinityPrefs.isSoundEffectsEnabled(view.context)) {
-            view.playSoundEffect(SoundEffectConstants.CLICK)
+        val ctx = view.context
+        if (InfinityPrefs.isSoundEffectsEnabled(ctx)) {
+            val customSnd = InfinityDesignStore.active().theme.customClickSoundPath
+            if (customSnd.isNotBlank()) {
+                InfinityDesignStore.playCustomSoundIfSet(customSnd)
+            } else {
+                view.playSoundEffect(SoundEffectConstants.CLICK)
+            }
+        }
+        val anim = InfinityDesignStore.active().animation
+        if (anim.enabled && anim.clickEffect != "NONE") {
+            val dur = (75f / anim.speedMultiplier.coerceIn(0.3f, 2.5f)).toLong().coerceIn(30L, 200L)
+            val targetScale = when (anim.clickEffect) {
+                "SPRING" -> 0.91f
+                else -> 0.95f
+            }
+            view.animate().cancel()
+            view.animate().scaleX(targetScale).scaleY(targetScale).setDuration(dur).withEndAction {
+                view.animate().scaleX(1f).scaleY(1f).setDuration(dur).start()
+            }.start()
+        }
+    }
+
+    fun applyHoverEffect(view: View) {
+        view.setOnHoverListener { v, ev ->
+            val anim = InfinityDesignStore.active().animation
+            if (!anim.enabled || anim.hoverEffect == "NONE") return@setOnHoverListener false
+            val dur = (90f / anim.speedMultiplier.coerceIn(0.3f, 2.5f)).toLong().coerceIn(35L, 200L)
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_HOVER_ENTER -> {
+                    if (anim.hoverEffect == "LIFT") v.animate().scaleX(1.04f).scaleY(1.04f).translationY(-dp(v.context, 1).toFloat()).setDuration(dur).start()
+                    else v.animate().alpha(0.92f).setDuration(dur).start()
+                }
+                android.view.MotionEvent.ACTION_HOVER_EXIT -> {
+                    v.animate().scaleX(1f).scaleY(1f).translationY(0f).alpha(1f).setDuration(dur).start()
+                }
+            }
+            false
+        }
+    }
+
+    fun isLightTheme(): Boolean {
+        val bg = InfinityDesignStore.active().theme.bgColor
+        val lum = 0.299 * Color.red(bg) + 0.587 * Color.green(bg) + 0.114 * Color.blue(bg)
+        return lum > 155.0
+    }
+
+    fun textPrimaryColor(): Int = InfinityDesignStore.active().theme.textPrimaryColor
+    fun textSecondaryColor(): Int = InfinityDesignStore.active().theme.textSecondaryColor
+    fun borderColor(): Int = InfinityDesignStore.active().theme.borderColor
+    fun accentColor(ctx: Context): Int = InfinityDesignStore.active().theme.accentColor
+    fun cardRadiusPx(ctx: Context): Float = dp(ctx, InfinityDesignStore.active().theme.cardRadiusDp).toFloat()
+    fun btnRadiusPx(ctx: Context): Float = dp(ctx, InfinityDesignStore.active().theme.buttonRadiusDp).toFloat()
+
+    /** Recursively apply active custom font across any view subtree. */
+    fun applyTypefaceTree(root: View) {
+        val tf = InfinityDesignStore.resolveTypeface()
+        if (tf == Typeface.DEFAULT) return
+        if (root is TextView) {
+            val style = root.typeface?.style ?: Typeface.NORMAL
+            root.setTypeface(tf, style)
+        } else if (root is ViewGroup) {
+            for (i in 0 until root.childCount) applyTypefaceTree(root.getChildAt(i))
         }
     }
 
@@ -106,15 +167,19 @@ object InfinityUi {
 
     fun surfaceBg(ctx: Context): Int =
         if (InfinityPrefs.isAmoledMode(ctx)) Color.BLACK
-        else ContextCompat.getColor(ctx, R.color.inf_bg_primary)
+        else InfinityDesignStore.active().theme.bgColor
 
-    fun cardBgColor(ctx: Context): Int =
-        if (InfinityPrefs.isAmoledMode(ctx)) Color.parseColor("#0B0E14")
-        else ContextCompat.getColor(ctx, R.color.inf_bg_card)
+    fun cardBgColor(ctx: Context): Int {
+        val t = InfinityDesignStore.active().theme
+        return if (InfinityPrefs.isAmoledMode(ctx)) Color.argb(t.cardAlpha, 11, 14, 20)
+        else alphaColor(t.cardColor, t.cardAlpha)
+    }
 
-    fun cardElevatedColor(ctx: Context): Int =
-        if (InfinityPrefs.isAmoledMode(ctx)) Color.parseColor("#121722")
-        else ContextCompat.getColor(ctx, R.color.inf_bg_card_elevated)
+    fun cardElevatedColor(ctx: Context): Int {
+        val t = InfinityDesignStore.active().theme
+        return if (InfinityPrefs.isAmoledMode(ctx)) Color.argb(t.cardAlpha, 18, 23, 34)
+        else alphaColor(t.cardElevatedColor, t.cardAlpha)
+    }
 
     fun makeCard(
         ctx: Context,
@@ -125,11 +190,11 @@ object InfinityUi {
         val compact = InfinityPrefs.isCompactMode(ctx)
         val pH = dp(ctx, if (compact) (padH * 0.78f) else padH.toFloat())
         val pV = dp(ctx, if (compact) (padV * 0.75f) else padV.toFloat())
-        val stroke = if (accentBorder) alphaColor(InfinityPrefs.getAccentColor(ctx), 140)
-        else ContextCompat.getColor(ctx, R.color.inf_border_subtle)
+        val t = InfinityDesignStore.active().theme
+        val stroke = if (accentBorder) alphaColor(t.accentColor, 170) else alphaColor(t.borderColor, 180)
         return LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundedBg(cardBgColor(ctx), dp(ctx, 12).toFloat(), stroke, dp(ctx, 1))
+            background = roundedBg(cardBgColor(ctx), cardRadiusPx(ctx), stroke, dp(ctx, 1))
             setPadding(pH, pV, pH, pV)
         }
     }
@@ -150,19 +215,21 @@ object InfinityUi {
     }
 
     fun makePrimaryButton(ctx: Context, label: String, onClick: () -> Unit): Button {
-        val accent = InfinityPrefs.getAccentColor(ctx)
+        val t = InfinityDesignStore.active().theme
+        val accent = t.accentColor
         return Button(ctx).apply {
             text = label
             isAllCaps = false
             setTextSize(TypedValue.COMPLEX_UNIT_SP, spScaled(ctx, 12f))
-            setTypeface(null, Typeface.BOLD)
+            setTypeface(InfinityDesignStore.resolveTypeface(), Typeface.BOLD)
             setTextColor(Color.WHITE)
             minHeight = dp(ctx, 36)
             minimumHeight = dp(ctx, 36)
             minWidth = 0
             minimumWidth = 0
             setPadding(dp(ctx, 14), dp(ctx, 6), dp(ctx, 14), dp(ctx, 6))
-            background = gradientBg(accent, darkenColor(accent, 0.85f), dp(ctx, 9).toFloat(), alphaColor(Color.WHITE, 60), dp(ctx, 1))
+            background = gradientBg(accent, darkenColor(accent, 0.82f), btnRadiusPx(ctx), alphaColor(Color.WHITE, 60), dp(ctx, 1))
+            applyHoverEffect(this)
             setOnClickListener {
                 clickFeedback(it)
                 onClick()
@@ -171,12 +238,13 @@ object InfinityUi {
     }
 
     fun makeSecondaryButton(ctx: Context, label: String, onClick: () -> Unit): Button {
+        val t = InfinityDesignStore.active().theme
         return Button(ctx).apply {
             text = label
             isAllCaps = false
             setTextSize(TypedValue.COMPLEX_UNIT_SP, spScaled(ctx, 11.5f))
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(ContextCompat.getColor(ctx, R.color.inf_text_primary))
+            setTypeface(InfinityDesignStore.resolveTypeface(), Typeface.BOLD)
+            setTextColor(t.textPrimaryColor)
             minHeight = dp(ctx, 34)
             minimumHeight = dp(ctx, 34)
             minWidth = 0
@@ -184,10 +252,11 @@ object InfinityUi {
             setPadding(dp(ctx, 12), dp(ctx, 5), dp(ctx, 12), dp(ctx, 5))
             background = roundedBg(
                 cardElevatedColor(ctx),
-                dp(ctx, 8).toFloat(),
-                ContextCompat.getColor(ctx, R.color.inf_border),
+                btnRadiusPx(ctx),
+                t.borderColor,
                 dp(ctx, 1)
             )
+            applyHoverEffect(this)
             setOnClickListener {
                 clickFeedback(it)
                 onClick()
@@ -217,19 +286,21 @@ object InfinityUi {
     }
 
     fun makeChip(ctx: Context, label: String, active: Boolean, onClick: () -> Unit): TextView {
-        val accent = InfinityPrefs.getAccentColor(ctx)
+        val t = InfinityDesignStore.active().theme
+        val accent = t.accentColor
         return TextView(ctx).apply {
             text = label
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, spScaled(ctx, 11f))
-            setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
-            setTextColor(if (active) Color.WHITE else ContextCompat.getColor(ctx, R.color.inf_text_secondary))
+            setTypeface(InfinityDesignStore.resolveTypeface(), if (active) Typeface.BOLD else Typeface.NORMAL)
+            setTextColor(if (active) Color.WHITE else t.textSecondaryColor)
             background = if (active) {
-                roundedBg(alphaColor(accent, 64), dp(ctx, 8).toFloat(), accent, dp(ctx, 1))
+                roundedBg(alphaColor(accent, 110), btnRadiusPx(ctx), accent, dp(ctx, 1))
             } else {
-                roundedBg(cardElevatedColor(ctx), dp(ctx, 8).toFloat(), ContextCompat.getColor(ctx, R.color.inf_border_subtle), dp(ctx, 1))
+                roundedBg(cardElevatedColor(ctx), btnRadiusPx(ctx), alphaColor(t.borderColor, 160), dp(ctx, 1))
             }
             setPadding(dp(ctx, 12), dp(ctx, 6), dp(ctx, 12), dp(ctx, 6))
+            applyHoverEffect(this)
             setOnClickListener {
                 clickFeedback(it)
                 onClick()

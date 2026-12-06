@@ -2,6 +2,25 @@
 
 All notable changes to **Infinity Launcher** (*Made by JIGNESHGAMING*) are documented here.
 
+## [2.0.0] — 2026-12-05
+
+### Added
+- **Clean Full-Bleed Landscape Home Screen:** Spacious showcase featuring the large interactive 3D Minecraft character (loading the active account's skin & animation style), character name pill near the top, active version/loader pill with quick switcher, active account pill with quick switcher, and prominent **PLAY** button over full-bleed Minecraft biome, custom, or animated backgrounds.
+- **Unified Single Sidebar (12 Items, No Duplicate Right Bar):** `Home`, `Versions`, `Content Hub`, `Accounts`, `Skins`, `Worlds`, `Servers`, `Downloads`, `Files`, `Tools`, `Customize Launcher`, and `Settings` — expandable/collapsible with smooth animations, custom width, icon-only vs icon+text mode, custom spacing, visual styles (`Glass`, `Solid`, `Bordered`, `Floating`), custom order, and movable left/right as a **single** bar.
+- **6 Built-in Minecraft Biome Backgrounds & Background Themes:** Dedicated **Background Themes** button inside Settings → Appearance (and Customize Studio) with `Forest`, `Cherry Grove`, `Nether`, `End Dimension`, `Ocean`, and `Mountains` (1280×720), PNG/JPG/JPEG/WEBP import with saved multi-background library (apply/replace/remove), brightness, Android 12+ blur, scaling mode, focal position X/Y, and dark overlay tint & strength.
+- **Animated Themes (GIF / WebP / MP4 + 8 Built-in Effects):** Separate dedicated **Animated Themes** button with `ImageDecoder` / `AnimatedImageDrawable` & `MediaPlayer` + `TextureView` playback, 8 lightweight built-in Minecraft ambient effects (`Forest Fireflies`, `Cherry Petals`, `Nether Embers`, `End Void Dust`, `Ocean Bubbles`, `Mountain Snowfall`, `Twinkling Stars`, `Aurora Ribbons`), loop/play/pause/speed/density controls, saved animation library, auto-pause when minimized, and static first-frame fallback for unsupported codecs.
+- **Customize Launcher — Complete Design Studio (`CustomizeStudioFragment`):**
+  - Live drag-and-drop **Home Layout Editor** with center-snap guides, resize, align, padding, show/hide, lock/unlock, undo/redo, and restore default layout.
+  - Natural-language **Theme Creator** generating full palettes & biome/effect combinations with a live mini-launcher preview before applying, plus manual palette/radius/opacity tuning.
+  - **Custom Button Designer** (name, built-in icon or custom uploaded icon, W×H size, shape, color, X/Y position, real launcher actions, hide/delete).
+  - **Sidebar Designer** (single left/right placement, width, icon-only mode, spacing, style, custom color, custom order).
+  - **Widget Studio** with 8 real live-updating Home widgets (`FPS Monitor`, `RAM Usage`, `CPU Usage`, `Minecraft Version`, `Account Info`, `Total Playtime`, `Downloads`, `Last Played World` — hidden by default to keep Home uncluttered).
+  - **Animation Studio** (master toggle, speed multiplier, button/hover/click/page transition/sidebar/3D character animations).
+  - **My Designs & Community Themes** (save, switch, duplicate, rename, delete, export/import/share `.infinitytheme.json` with strict schema/size/path/URL validation, browse 10 curated community themes with live visual previews, search/tag filter, and report dialog).
+  - **Custom Identity & Audio:** Custom `.ttf`/`.otf` fonts, custom launcher logo, custom loading/splash screen background, and custom click / PLAY launch sound effects.
+- **Unified Content Hub (`ContentHubFragment`):** Single sidebar button opening **exactly 4 equal-width horizontal tabs in one row**: `MODPACKS | MODS | TEXTURE PACKS | SHADERS`. Live Modrinth v2 Discover API (search, sort by popular/updated/downloads/relevance/newest, MC version & loader filters, project detail sheet with screenshots & dependency checks + `Install + Deps`), CurseForge bridge (when API key is supplied), SHA-1 verified `DownloadCenterManager` installs, plus full Installed managers (`.mrpack`/ZIP import & export, `ModInspector` conflict banner & SHA-1 update checker, texture pack `pack.png`/`options.txt` toggle, shader low-end RAM/renderer warning & `config/iris.properties` toggle).
+- **Smart Performance Center, Auto-Backups, Global Search, Notification Center, Plugin Marketplace & Multi-Language:** Live Choreographer FPS + `/proc` CPU + `ActivityManager` RAM + `StatFs` storage + thermal/battery telemetry in Tools (no fake FPS promises); scheduled & on-demand ZIP `AutoBackupManager` with restore; topbar **Global Search** across pages, profiles, mods, worlds, themes & Modrinth; persistent **Notification Center** bell with unread counter; **Plugin Marketplace** (Modrinth Datapacks & Server Plugins + FFmpeg plugin status); and AndroidX `AppCompatDelegate` in-app language picker.
+
 ## [1.0.0] — 2026-12-05
 
 ### Added

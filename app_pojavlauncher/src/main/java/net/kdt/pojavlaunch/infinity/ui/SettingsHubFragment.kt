@@ -16,10 +16,16 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
 import androidx.fragment.app.Fragment
+import net.kdt.pojavlaunch.LauncherActivity
 import net.kdt.pojavlaunch.R
 import net.kdt.pojavlaunch.Tools
+import net.kdt.pojavlaunch.infinity.core.AutoBackupManager
+import net.kdt.pojavlaunch.infinity.core.InfinityDesignStore
 import net.kdt.pojavlaunch.infinity.core.InfinityPrefs
 import net.kdt.pojavlaunch.infinity.core.InfinityToast
 import net.kdt.pojavlaunch.infinity.core.InfinityUi
@@ -144,6 +150,115 @@ class SettingsHubFragment : Fragment() {
             setPadding(dp(14), dp(12), dp(14), dp(16))
         }
 
+        val activeDesign = InfinityDesignStore.active()
+        val biomeName = InfinityDesignStore.BiomeBg.fromId(activeDesign.background.biomeId).label
+        val animName = if (activeDesign.animated.useCustomAnim) {
+            "Custom ${activeDesign.animated.customAnimFormat}"
+        } else {
+            InfinityDesignStore.BuiltinAnimEffect.fromId(activeDesign.animated.builtinEffect).label
+        }
+
+        // Dedicated Background Themes & Animated Themes (Separate Buttons inside Appearance!)
+        val themesHub = InfinityUi.makeCard(ctx, accentBorder = true, padH = 14, padV = 12).apply {
+            layoutParams = InfinityUi.marginLp(bottom = dp(10))
+        }
+        themesHub.addView(InfinityUi.makeSectionHeader(
+            ctx,
+            "Themes, Backgrounds & Design Studio",
+            "Active Design: ${activeDesign.name}  •  BG: ${if (activeDesign.background.mode == "CUSTOM_IMAGE") "Custom Image" else if (activeDesign.background.mode == "SOLID") "Solid" else biomeName}  •  Animated: $animName"
+        ))
+        val dedRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = InfinityUi.marginLp(top = dp(10))
+        }
+        dedRow.addView(InfinityUi.makePrimaryButton(ctx, "Background Themes") {
+            (activity as? LauncherActivity)?.navigateToTab(InfinityNav.CUSTOMIZE.id, CustomizeStudioFragment.TAB_BACKGROUNDS)
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { rightMargin = dp(6) } })
+        dedRow.addView(InfinityUi.makePrimaryButton(ctx, "Animated Themes") {
+            (activity as? LauncherActivity)?.navigateToTab(InfinityNav.CUSTOMIZE.id, CustomizeStudioFragment.TAB_ANIMATED)
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { rightMargin = dp(6) } })
+        dedRow.addView(InfinityUi.makeSecondaryButton(ctx, "Open Design Studio") {
+            (activity as? LauncherActivity)?.navigateToTab(InfinityNav.CUSTOMIZE.id, CustomizeStudioFragment.TAB_THEME_CREATOR)
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f) })
+        themesHub.addView(dedRow)
+
+        val quickRow = HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = InfinityUi.marginLp(top = dp(8))
+        }
+        val qInner = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(
+            "Layout Editor" to CustomizeStudioFragment.TAB_LAYOUT,
+            "Theme Creator" to CustomizeStudioFragment.TAB_THEME_CREATOR,
+            "Sidebar Designer" to CustomizeStudioFragment.TAB_SIDEBAR,
+            "Widget Studio" to CustomizeStudioFragment.TAB_WIDGETS,
+            "Custom Buttons" to CustomizeStudioFragment.TAB_BUTTONS,
+            "Animations" to CustomizeStudioFragment.TAB_ANIMATIONS,
+            "My Designs" to CustomizeStudioFragment.TAB_MY_DESIGNS,
+            "Community Themes" to CustomizeStudioFragment.TAB_COMMUNITY
+        ).forEach { (lbl, sub) ->
+            qInner.addView(InfinityUi.makeChip(ctx, lbl, false) {
+                (activity as? LauncherActivity)?.navigateToTab(InfinityNav.CUSTOMIZE.id, sub)
+            }.apply { layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(5)) })
+        }
+        quickRow.addView(qInner)
+        themesHub.addView(quickRow)
+        root.addView(themesHub)
+
+        // Multi-language, Custom Branding Assets & Auto-Backup quick bar
+        val langCard = InfinityUi.makeCard(ctx, padH = 14, padV = 11).apply {
+            layoutParams = InfinityUi.marginLp(bottom = dp(10))
+        }
+        val curLocale = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifBlank { "System Default" }
+        langCard.addView(InfinityUi.makeSectionHeader(
+            ctx,
+            "Language, Custom Identity & Auto-Backup",
+            "Current Language: $curLocale  •  Auto-Backup: ${if (AutoBackupManager.isEnabled(ctx)) "Every ${AutoBackupManager.getIntervalHours(ctx)}h" else "Off"}"
+        ))
+        val langBtns = HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = InfinityUi.marginLp(top = dp(8))
+        }
+        val lRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        lRow.addView(InfinityUi.makeSecondaryButton(ctx, "Change Language") {
+            val langs = listOf(
+                "System Default" to "",
+                "English" to "en",
+                "हिन्दी (Hindi)" to "hi",
+                "Español (Spanish)" to "es",
+                "Português (Brasil)" to "pt-BR",
+                "Français (French)" to "fr",
+                "Deutsch (German)" to "de",
+                "Русский (Russian)" to "ru",
+                "日本語 (Japanese)" to "ja",
+                "한국어 (Korean)" to "ko",
+                "中文 (简体)" to "zh-CN",
+                "العربية (Arabic)" to "ar",
+                "Bahasa Indonesia" to "in",
+                "Türkçe (Turkish)" to "tr",
+                "Polski (Polish)" to "pl",
+                "Tiếng Việt (Vietnamese)" to "vi"
+            )
+            AlertDialog.Builder(ctx)
+                .setTitle("Launcher Language")
+                .setItems(langs.map { it.first }.toTypedArray()) { _, i ->
+                    val tag = langs[i].second
+                    val locales = if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList()
+                    else LocaleListCompat.forLanguageTags(tag)
+                    AppCompatDelegate.setApplicationLocales(locales)
+                    InfinityToast.success(ctx, "Language set to ${langs[i].first}.")
+                }.show()
+        }.apply { layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(6)) })
+        lRow.addView(InfinityUi.makeSecondaryButton(ctx, "Fonts / Logo / Loading / SFX") {
+            (activity as? LauncherActivity)?.navigateToTab(InfinityNav.CUSTOMIZE.id, CustomizeStudioFragment.TAB_THEME_CREATOR)
+        }.apply { layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(6)) })
+        lRow.addView(InfinityUi.makeSecondaryButton(ctx, "Configure Auto-Backups") {
+            (activity as? LauncherActivity)?.navigateToTab(InfinityNav.TOOLS.id, ToolsCenterFragment.TAB_DIAGNOSTICS)
+        })
+        langBtns.addView(lRow)
+        langCard.addView(langBtns)
+        root.addView(langCard)
+
         val card = InfinityUi.makeCard(ctx, padH = 14, padV = 12).apply {
             layoutParams = InfinityUi.marginLp(bottom = dp(10))
         }
@@ -241,6 +356,11 @@ class SettingsHubFragment : Fragment() {
         InfinityPrefs.ACCENT_PRESETS.forEach { (name, color) ->
             swatchRow.addView(InfinityUi.makeChip(ctx, name, curAcc == color) {
                 InfinityPrefs.setAccentColor(ctx, color)
+                InfinityDesignStore.updateActive(ctx, true) {
+                    it.theme.accentColor = color
+                    it.theme.accentGlowColor = color
+                }
+                (activity as? LauncherActivity)?.applyDesignLive()
                 renderAppearance()
                 InfinityToast.success(ctx, "Accent set to $name.")
             }.apply {
@@ -251,32 +371,28 @@ class SettingsHubFragment : Fragment() {
         accentCard.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(swatchRow) })
         root.addView(accentCard)
 
-        // Custom Background Picker & Reset
+        // Reset UI Defaults
         val bgCard = InfinityUi.makeCard(ctx, padH = 14, padV = 12)
-        val curBg = InfinityPrefs.getCustomBackgroundPath(ctx)
         bgCard.addView(InfinityUi.makeSectionHeader(
             ctx,
-            "Home Hero & Shell Background",
-            if (curBg != null) "Custom image active: ${File(curBg).name}" else "Built-in Infinity Minecraft night panorama active"
+            "Quick Reset",
+            "Restore default Infinity appearance, dark slate theme, Mountains biome & left sidebar layout."
         ))
         val bgBtns = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = InfinityUi.marginLp(top = dp(10))
         }
-        bgBtns.addView(InfinityUi.makePrimaryButton(ctx, "Choose Custom Image") {
-            customGlobalBgPicker.launch(arrayOf("image/*"))
-        }.apply { layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(8)) })
-        if (curBg != null) {
-            bgBtns.addView(InfinityUi.makeSecondaryButton(ctx, "Reset Background") {
-                File(curBg).delete()
-                InfinityPrefs.setCustomBackgroundPath(ctx, null)
-                InfinityToast.info(ctx, "Restored default Minecraft-themed hero background.")
-                renderAppearance()
-            }.apply { layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(8)) })
-        }
+        bgBtns.addView(InfinityUi.makeSecondaryButton(ctx, "Background Themes") {
+            (activity as? LauncherActivity)?.navigateToTab(InfinityNav.CUSTOMIZE.id, CustomizeStudioFragment.TAB_BACKGROUNDS)
+        }.apply { layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(6)) })
+        bgBtns.addView(InfinityUi.makeSecondaryButton(ctx, "Animated Themes") {
+            (activity as? LauncherActivity)?.navigateToTab(InfinityNav.CUSTOMIZE.id, CustomizeStudioFragment.TAB_ANIMATED)
+        }.apply { layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(6)) })
         bgBtns.addView(InfinityUi.makeDangerButton(ctx, "Reset UI Defaults") {
             InfinityPrefs.resetLauncherUiSettings(ctx)
-            InfinityToast.info(ctx, "Restored default Infinity appearance.")
+            InfinityDesignStore.replaceActive(InfinityDesignStore.DesignPreset(), ctx, true)
+            (activity as? LauncherActivity)?.applyDesignLive()
+            InfinityToast.info(ctx, "Restored default Infinity appearance & design.")
             activity?.recreate()
         })
         bgCard.addView(bgBtns)

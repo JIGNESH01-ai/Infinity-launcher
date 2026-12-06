@@ -6,12 +6,15 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -19,9 +22,12 @@ import androidx.annotation.Nullable;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
+import net.kdt.pojavlaunch.infinity.core.InfinityDesignStore;
 import net.kdt.pojavlaunch.infinity.core.InfinityPrefs;
 import net.kdt.pojavlaunch.prefs.LauncherPreferences;
 import net.kdt.pojavlaunch.tasks.AsyncAssetManager;
+
+import java.io.File;
 
 public class TestStorageActivity extends Activity {
     private static final int REQUEST_STORAGE_REQUEST_CODE = 1;
@@ -41,6 +47,33 @@ public class TestStorageActivity extends Activity {
         mCreatedAtMs = System.currentTimeMillis();
         setContentView(R.layout.activity_infinity_splash);
         mStatusText = findViewById(R.id.splash_status);
+
+        // Apply custom loading screen & custom launcher logo when configured in Customize Studio
+        try {
+            if (Tools.DIR_DATA != null) {
+                InfinityDesignStore.ThemeConfig theme = InfinityDesignStore.active().getTheme();
+                ImageView splashBg = findViewById(R.id.splash_bg);
+                if (splashBg != null) {
+                    String customBg = theme.getCustomLoadingBgPath();
+                    if (customBg != null && !customBg.isEmpty() && new File(customBg).isFile()) {
+                        Bitmap bmp = BitmapFactory.decodeFile(customBg);
+                        if (bmp != null) {
+                            splashBg.setImageBitmap(bmp);
+                            splashBg.setAlpha(0.68f);
+                        }
+                    } else {
+                        String biomeId = InfinityDesignStore.active().getBackground().getBiomeId();
+                        splashBg.setImageResource(InfinityDesignStore.BiomeBg.Companion.fromId(biomeId).getDrawableRes());
+                    }
+                }
+                ImageView splashLogo = findViewById(R.id.splash_logo);
+                String customLogo = theme.getCustomLogoPath();
+                if (splashLogo != null && customLogo != null && !customLogo.isEmpty() && new File(customLogo).isFile()) {
+                    Bitmap lb = BitmapFactory.decodeFile(customLogo);
+                    if (lb != null) splashLogo.setImageBitmap(lb);
+                }
+            }
+        } catch (Throwable ignored) {}
 
         View center = findViewById(R.id.splash_center_group);
         if (center != null && InfinityPrefs.isAnimationsEnabled(this)) {

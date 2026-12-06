@@ -20,7 +20,7 @@ object InfinityBranding {
     const val CREATOR_NAME = "JIGNESHGAMING"
     const val MADE_BY = "Made by JIGNESHGAMING"
     const val TAGLINE = "Minecraft Java, Anywhere."
-    const val SEMVER = "1.0.0"
+    const val SEMVER = "2.0.0"
 
     const val URL_YOUTUBE = "https://www.youtube.com/@JIGNESH_GAMING-k7j"
     const val URL_INSTAGRAM = "https://www.instagram.com/_jignesh_734?fqnt=MWhrenJnZTMwNzdn"
