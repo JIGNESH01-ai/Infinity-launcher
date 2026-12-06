@@ -13,9 +13,24 @@ import androidx.preference.*;
 import java.util.*;
 
 public class LocaleUtils extends ContextWrapper {
+    public static final String PREF_LANGUAGE_TAG = "infinity_language_tag";
 
     public LocaleUtils(Context base) {
         super(base);
+    }
+
+    public static String getSavedLanguageTag(Context context) {
+        SharedPreferences pref = DEFAULT_PREF != null
+                ? DEFAULT_PREF
+                : PreferenceManager.getDefaultSharedPreferences(context);
+        return pref.getString(PREF_LANGUAGE_TAG, "");
+    }
+
+    public static void setSavedLanguageTag(Context context, String tag) {
+        SharedPreferences pref = DEFAULT_PREF != null
+                ? DEFAULT_PREF
+                : PreferenceManager.getDefaultSharedPreferences(context);
+        pref.edit().putString(PREF_LANGUAGE_TAG, tag == null ? "" : tag.trim()).apply();
     }
 
     public static ContextWrapper setLocale(Context context) {
@@ -27,20 +42,28 @@ public class LocaleUtils extends ContextWrapper {
             PREF_FORCE_ENGLISH = DEFAULT_PREF.getBoolean("force_english", false);
         }
 
-        if(PREF_FORCE_ENGLISH){
+        String savedTag = DEFAULT_PREF.getString(PREF_LANGUAGE_TAG, "");
+        Locale targetLocale = null;
+        if (savedTag != null && !savedTag.trim().isEmpty()) {
+            targetLocale = Locale.forLanguageTag(savedTag.trim());
+        } else if (PREF_FORCE_ENGLISH) {
+            targetLocale = Locale.ENGLISH;
+        }
+
+        if (targetLocale != null) {
             Resources resources = context.getResources();
             Configuration configuration = resources.getConfiguration();
 
-            configuration.setLocale(Locale.ENGLISH);
-            Locale.setDefault(Locale.ENGLISH);
-            if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N){
-                LocaleList localeList = new LocaleList(Locale.ENGLISH);
+            configuration.setLocale(targetLocale);
+            Locale.setDefault(targetLocale);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                LocaleList localeList = new LocaleList(targetLocale);
                 LocaleList.setDefault(localeList);
                 configuration.setLocales(localeList);
             }
 
             resources.updateConfiguration(configuration, resources.getDisplayMetrics());
-            if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1){
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
                 context = context.createConfigurationContext(configuration);
             }
         }

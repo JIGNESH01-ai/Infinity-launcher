@@ -17,9 +17,7 @@ import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
-import androidx.core.os.LocaleListCompat
 import androidx.fragment.app.Fragment
 import net.kdt.pojavlaunch.LauncherActivity
 import net.kdt.pojavlaunch.R
@@ -29,6 +27,7 @@ import net.kdt.pojavlaunch.infinity.core.InfinityDesignStore
 import net.kdt.pojavlaunch.infinity.core.InfinityPrefs
 import net.kdt.pojavlaunch.infinity.core.InfinityToast
 import net.kdt.pojavlaunch.infinity.core.InfinityUi
+import net.kdt.pojavlaunch.utils.LocaleUtils
 import net.kdt.pojavlaunch.prefs.screens.LauncherPreferenceFragment
 import java.io.File
 import kotlin.math.roundToInt
@@ -209,7 +208,7 @@ class SettingsHubFragment : Fragment() {
         val langCard = InfinityUi.makeCard(ctx, padH = 14, padV = 11).apply {
             layoutParams = InfinityUi.marginLp(bottom = dp(10))
         }
-        val curLocale = AppCompatDelegate.getApplicationLocales().toLanguageTags().ifBlank { "System Default" }
+        val curLocale = LocaleUtils.getSavedLanguageTag(ctx).ifBlank { "System Default" }
         langCard.addView(InfinityUi.makeSectionHeader(
             ctx,
             "Language, Custom Identity & Auto-Backup",
@@ -234,7 +233,7 @@ class SettingsHubFragment : Fragment() {
                 "한국어 (Korean)" to "ko",
                 "中文 (简体)" to "zh-CN",
                 "العربية (Arabic)" to "ar",
-                "Bahasa Indonesia" to "in",
+                "Bahasa Indonesia" to "id",
                 "Türkçe (Turkish)" to "tr",
                 "Polski (Polish)" to "pl",
                 "Tiếng Việt (Vietnamese)" to "vi"
@@ -243,10 +242,10 @@ class SettingsHubFragment : Fragment() {
                 .setTitle("Launcher Language")
                 .setItems(langs.map { it.first }.toTypedArray()) { _, i ->
                     val tag = langs[i].second
-                    val locales = if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList()
-                    else LocaleListCompat.forLanguageTags(tag)
-                    AppCompatDelegate.setApplicationLocales(locales)
+                    LocaleUtils.setSavedLanguageTag(ctx, tag)
+                    InfinityDesignStore.updateActive(ctx, false) { it.theme.languageCode = tag }
                     InfinityToast.success(ctx, "Language set to ${langs[i].first}.")
+                    activity?.recreate()
                 }.show()
         }.apply { layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(6)) })
         lRow.addView(InfinityUi.makeSecondaryButton(ctx, "Fonts / Logo / Loading / SFX") {
