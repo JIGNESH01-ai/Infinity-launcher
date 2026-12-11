@@ -1,6 +1,12 @@
 name: Deploy download page
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - arena/a435a964-infinity-launcher
+    paths:
+      - .github/workflows/download-page.yml
+      - website/**
 
 permissions:
   contents: read
@@ -20,6 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: website

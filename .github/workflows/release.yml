@@ -1,6 +1,11 @@
 name: Publish public release
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - arena/a435a964-infinity-launcher
+    paths:
+      - .github/workflows/release.yml
 
 permissions:
   contents: write
