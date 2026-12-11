@@ -15,7 +15,7 @@
       if (!response.ok) throw new Error(`GitHub API returned ${response.status}`);
       const batch = await response.json();
       if (!Array.isArray(batch)) throw new Error('Invalid response from GitHub');
-      releases.push(...batch.filter(r => !r.draft && !r.prerelease));
+      releases.push(...batch.filter(r => !r.draft));
       if (batch.length < 100) break;
       if (page === 100) throw new Error('Too many releases to calculate a complete total');
     }
@@ -33,7 +33,9 @@
       $('release-date').textContent = 'No public release yet';
       return;
     }
-    const latest = releases[0];
+    // Prefer the newest stable release for downloads while retaining public
+    // prereleases in the history and aggregate asset counts.
+    const latest = releases.find(r => !r.prerelease) || releases[0];
     const version = latest.tag_name;
     $('hero-version').textContent = version.toUpperCase();
     $('release-version').textContent = version.toUpperCase();
