@@ -49,6 +49,10 @@ jobs:
           POJAV_KEYSTORE_PASSWORD: ${{ secrets.POJAV_KEYSTORE_PASSWORD }}
         run: |
           set -o pipefail
+          # The checked-in legacy release keystore has no available password.
+          # Force the documented, public debug-key fallback for this test release.
+          mv app_pojavlauncher/pojav_release.jks /tmp/infinity-legacy-release.jks
+          trap 'mv /tmp/infinity-legacy-release.jks app_pojavlauncher/pojav_release.jks' EXIT
           if ! gradle :app_pojavlauncher:assembleFullRelease 2>&1 | tee /tmp/release-build.log; then
             awk '/^FAILURE:/{p=1} p{print; if (++n == 20) exit}' /tmp/release-build.log | while IFS= read -r line; do echo "::error::${line:0:400}"; done
             exit 1
@@ -58,7 +62,7 @@ jobs:
           test "$(stat -c%s 'out/Infinity Launcher.apk')" -gt 1000000
           BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs 'out/Infinity Launcher.apk'
-          "$BUILD_TOOLS/aapt" dump badging 'out/Infinity Launcher.apk' | head -n 1
+          "$BUILD_TOOLS/aapt" dump badging 'out/Infinity Launcher.apk' | sed -n '1p'
           sha256sum 'out/Infinity Launcher.apk'
       - name: Enable KVM for emulator
         run: |
