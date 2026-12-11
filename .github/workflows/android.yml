@@ -64,7 +64,10 @@ jobs:
           # Build the launcher and surface compiler errors cleanly as check annotations on failure
           set -o pipefail
           if ! gradle :app_pojavlauncher:assembleFullDebug 2>&1 | tee /tmp/gradle-full.log; then
-            grep -E "^(e: |.*:[0-9]+: error:|ERROR:|FAILURE:|Execution failed|Caused by:)" /tmp/gradle-full.log | head -n 9 | while IFS= read -r line; do
+            grep -E "^(e: |.*:[0-9]+: error:|ERROR:)" /tmp/gradle-full.log | head -n 8 | while IFS= read -r line; do
+              echo "::error::${line:0:400}"
+            done || true
+            awk '/^FAILURE:/{p=1} p{print; if (++n == 20) exit}' /tmp/gradle-full.log | while IFS= read -r line; do
               echo "::error::${line:0:400}"
             done
             exit 1
