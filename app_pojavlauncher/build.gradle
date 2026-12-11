@@ -343,6 +343,11 @@ afterEvaluate {
     def registrar = new AssetTaskRegistrar(project)
 
     android.applicationVariants.configureEach { variant ->
+        // Full variants are distributed as the primary launcher APK. Each build
+        // type has its own output directory, so their filenames do not collide.
+        if (variant.flavorName == "full") {
+            variant.outputs.all { outputFileName = "Infinity Launcher.apk" }
+        }
         registrar.setVariant(variant)
 
         registrar.projectJarDependency project(":forge_installer"), "components/forge_installer"

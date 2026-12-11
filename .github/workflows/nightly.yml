@@ -64,13 +64,14 @@ jobs:
         run: |
           # Build the launcher
           gradle :app_pojavlauncher:assembleFullPubRelease
-          mv app_pojavlauncher/build/outputs/apk/full/pubRelease/app_pojavlauncher-full-pubRelease.apk out/Pojavlauncher-nightly.apk
+          mv "app_pojavlauncher/build/outputs/apk/full/pubRelease/Infinity Launcher.apk" "out/Infinity Launcher.apk"
 
       - name: Upload nightly.apk to Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Pojavlauncher-nightly
-          path: out/Pojavlauncher-nightly.apk
+          path: out/Infinity Launcher.apk
+          if-no-files-found: error
           retention-days: 30  # Keep for 30 days instead
 
       - name: Release Nightly APK
@@ -99,8 +100,8 @@ jobs:
             Please report bugs in [issues](https://github.com/TeamPojavLauncher/PojavLauncher/issues) or in our [Discord server](https://discord.gg/2HYpzs4gZT).
 
           files: |
-            out/Pojavlauncher-nightly.apk
-          fail_on_unmatched_files: false
+            out/Infinity Launcher.apk
+          fail_on_unmatched_files: true
           draft: false
 
         env:
