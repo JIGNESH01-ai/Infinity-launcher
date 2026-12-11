@@ -1,0 +1,44 @@
+name: Verify public release downloads
+on:
+  push:
+    branches:
+      - arena/a435a964-infinity-launcher
+    paths:
+      - .github/workflows/verify-release.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verify unauthenticated asset downloads and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/releases/tags/v2.0.0 > /tmp/release.json
+          python3 - <<'PY' > /tmp/assets
+          import json
+          r = json.load(open('/tmp/release.json'))
+          assert not r['draft'] and not r['prerelease']
+          assets = {a['name']:a for a in r['assets']}
+          for name in ('Infinity.Launcher.apk', 'Infinity-Launcher-Source.zip', 'Infinity-Launcher-Source.tar.gz'):
+              a = assets[name]
+              assert a['size'] > 1000000 and a['digest'].startswith('sha256:')
+              print(a['browser_download_url'], a['digest'].removeprefix('sha256:'), sep='\t')
+          PY
+          mkdir /tmp/public-assets
+          while IFS=$'\t' read -r url digest; do
+            name="${url##*/}"
+            curl --fail --location --silent --show-error --retry 3 "$url" -o "/tmp/public-assets/$name"
+            echo "$digest  /tmp/public-assets/$name" | sha256sum --check
+            echo "::notice::Anonymous download verified: $name"
+          done < /tmp/assets
+          unzip -tq /tmp/public-assets/Infinity.Launcher.apk
+          unzip -tq /tmp/public-assets/Infinity-Launcher-Source.zip
+          unzip -Z1 /tmp/public-assets/Infinity-Launcher-Source.zip > /tmp/zip-list
+          grep -Fx 'Infinity-Launcher-Source/README.md' /tmp/zip-list
+          tar -tzf /tmp/public-assets/Infinity-Launcher-Source.tar.gz > /tmp/tar-list
+          grep -Fx 'Infinity-Launcher-Source/README.md' /tmp/tar-list
