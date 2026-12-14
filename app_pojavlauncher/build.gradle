@@ -328,14 +328,20 @@ class AssetTaskRegistrar {
 
         def downloadTarget = new File(targetDownloadDir, name)
 
-        def dependencySuffix = "${name}${variantName}"
-        def downloadTask = project.tasks.register("download${dependencySuffix}", Download) {
-            src downloadUrl
-            dest downloadTarget
-            overwrite false
+        // Every variant needs the same runtime archive. Share one download
+        // task so parallel variant builds do not race on the same file (Gradle
+        // otherwise reports that unzip<variant> uses another variant's output).
+        def downloadTaskName = "download${name.replaceAll("[^A-Za-z0-9]", "")}"
+        def downloadTask = project.tasks.findByName(downloadTaskName)
+        if (downloadTask == null) {
+            downloadTask = project.tasks.register(downloadTaskName, Download) {
+                src downloadUrl
+                dest downloadTarget
+                overwrite false
+            }
         }
 
-        def unzipTask = project.tasks.register("unzip${dependencySuffix}", Copy) {
+        def unzipTask = project.tasks.register("unzip${name.replaceAll("[^A-Za-z0-9]", "")}${variantName}", Copy) {
             from project.zipTree(downloadTarget)
             into targetExtractionDir
             dependsOn downloadTask
@@ -376,14 +382,18 @@ class AssetTaskRegistrar {
     def onlineJarDependency(String jarUrl, String jarProject, String dependency, String version, String suffix,  String relativePath) {
         File targetDir = assetDestination(relativePath)
         createDirectories targetDir
-        def dependencySuffix = "${jarProject}${dependency}${variantName}"
-        def downloadTask = project.tasks.register("download${dependencySuffix}", Download) {
-            src String.format(jarUrl, jarProject, dependency, version, suffix)
-            dest targetDir
-            overwrite false
-            doLast {
-                if(!it.didWork) return
-                writeVersion targetDir
+        // Shared by all variants: the same jar lands in the same directory.
+        def sharedSuffix = "${jarProject}${dependency}".replaceAll("[^A-Za-z0-9]", "")
+        def downloadTask = project.tasks.findByName("download${sharedSuffix}")
+        if (downloadTask == null) {
+            downloadTask = project.tasks.register("download${sharedSuffix}", Download) {
+                src String.format(jarUrl, jarProject, dependency, version, suffix)
+                dest targetDir
+                overwrite false
+                doLast {
+                    if(!it.didWork) return
+                    writeVersion targetDir
+                }
             }
         }
         mergeAssetsTask.dependsOn(downloadTask)
