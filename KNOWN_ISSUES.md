@@ -26,5 +26,22 @@ Infinity Launcher avoids fake features or silent workarounds. Below are real, kn
 8. **Legacy `PojavLauncher` Storage Folder Migration:**  
    Infinity Launcher uses `games/InfinityLauncher` (and `Android/data/com.jigneshgaming.infinitylauncher/files`) so it can be installed side-by-side with other launchers without overwriting their files. Existing worlds or mods can be imported cleanly via the **Worlds**, **Mods**, or **Files** tabs.
 
-9. **Local Build Verification Environment:**  
+9. **32-bit ARM Support Boundaries:**
+   The 32-bit APK really is a 32-bit build: the launcher, its native libraries,
+   the bundled Java 8 runtime and the 32-bit Minecraft natives are all
+   `armeabi-v7a`. A 32-bit device is limited to roughly 4 GB of address space and
+   Mojang itself no longer ships 32-bit Java natives for newer game versions, so
+   old 32-bit hardware can install and open Infinity Launcher but may not run
+   modern Minecraft versions. Use the 64-bit APK on any device that supports it.
+
+10. **ARM Emulator Testing in CI:**
+   GitHub-hosted x86_64 Linux runners cannot boot ARM Android emulator images,
+   and there is no ARM32 system image newer than API 25. The release therefore
+   proves the 32-bit and 64-bit APKs by inspecting every packaged `.so` (ELF
+   machine and class, required library set per ABI, application ID) and installs
+   and launches the Universal APK on an Android 9 x86_64 emulator. Installing the
+   two ARM-only APKs on physical ARM hardware has not been performed by the
+   automated pipeline.
+
+11. **Local Build Verification Environment:**  
    The initial development sandbox did not have a local JDK, Android SDK, Android NDK (`29.0.14206865`), or outbound Maven Central/Google Maven access, so full APK assembly (`./gradlew assembleFullDebug`) must run on GitHub Actions or a developer machine with Android Studio / SDK+NDK installed.

@@ -2,6 +2,41 @@
 
 All notable changes to **Infinity Launcher** (*Made by JIGNESHGAMING*) are documented here.
 
+## [2.1.0] — 2026-12-14
+
+### Added
+- **Three real APK variants.** The release pipeline now builds and publishes
+  `Infinity-Launcher-32bit.apk` (armeabi-v7a), `Infinity-Launcher-64bit.apk`
+  (arm64-v8a) and `Infinity-Launcher-Universal.apk` (both ARM ABIs, plus
+  x86/x86_64 so emulators and x86 tablets can install it). Each one is compiled
+  from the same sources with a per-ABI native build; none of them is a renamed
+  copy of another.
+- **Per-ABI native packaging.** A new `abi` product-flavor dimension feeds
+  `ndk.abiFilters`, so the CMake targets (mojort, mojoawt, mobileglues_info_getter),
+  SDL3, GLFW, and every bundled AAR (MobileGlues, ANGLE, SPIR-V Cross, shaderc,
+  SimpleFPE, NG-GL4ES) are built or selected for exactly the ABI the APK ships.
+- **Runtime architecture awareness.** Each APK embeds `assets/native_abi.txt`.
+  At startup the launcher reads it, shows the installed variant in
+  **Settings → About Infinity**, logs it, and refuses to offer a Java runtime
+  whose architecture the installed APK cannot load (for example, a 64-bit
+  runtime on a 32-bit-only install).
+- **Automated ABI proof.** `scripts/verify-abi-apks.py` inspects every built
+  APK: ZIP structure, ELF machine/class of every `lib/<abi>/*.so`, the required
+  native libraries per ABI, the packaged ABI marker, and the unchanged
+  application ID. `scripts/verify-release-assets.py` repeats the inspection on
+  the anonymously downloaded public release assets and checks them against
+  the exact bytes that were built and tested.
+
+### Changed
+- `Process.is64Bit()` is now part of the 64-bit detection so a 32-bit install on
+  a 64-bit device correctly behaves as a 32-bit process.
+- The universal APK is the only build that still contains x86/x86_64 libraries;
+  the 32-bit and 64-bit APKs are strictly single-ABI.
+- Removed the unused legacy `libtwitchsdk.so` (armeabi-v7a only, no references)
+  so no APK ships a 32-bit-only library the launcher never loads.
+- Runtime archives and component downloads are shared across variants instead
+  of being downloaded once per ABI, which removes a Gradle task race.
+
 ## [2.0.0] — 2026-12-05
 
 ### Added

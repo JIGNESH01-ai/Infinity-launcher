@@ -69,7 +69,11 @@ Infinity Launcher is a native Android **Minecraft: Java Edition** launcher built
 ## Requirements
 
 - **OS:** Android 9.0 (Pie, API 28) or higher
-- **Architecture:** ARM64 (`arm64-v8a`, recommended), ARM32 (`armeabi-v7a`), x86, or x86_64
+- **Architecture:** ARM64 (`arm64-v8a`, recommended) or ARM32 (`armeabi-v7a`).
+  x86/x86_64 devices are supported through the Universal APK.
+- **Download:** use `Infinity-Launcher-64bit.apk` on most devices,
+  `Infinity-Launcher-32bit.apk` on 32-bit-only ARM devices, or
+  `Infinity-Launcher-Universal.apk` when unsure.
 - **RAM:** 2 GB minimum (Potato / Ultra Low preset), 4 GB+ recommended for modern versions & Fabric mods
 - **GPU:** OpenGL ES 2.0 minimum (OpenGL ES 3.0+ required for OpenLTW / Sodium on MC 1.17+)
 

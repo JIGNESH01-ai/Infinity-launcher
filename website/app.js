@@ -4,7 +4,13 @@
   const api = `https://api.github.com/repos/${repo}/releases`;
   const $ = id => document.getElementById(id);
   const count = n => new Intl.NumberFormat('en').format(n);
+  const formatSize = bytes => bytes >= 1048576
+    ? `${(bytes / 1048576).toFixed(1)} MB`
+    : `${(bytes / 1024).toFixed(0)} KB`;
   const isApk = a => /\.apk$/i.test(a.name);
+  const is32 = a => /-32bit\.apk$/i.test(a.name);
+  const is64 = a => /-64bit\.apk$/i.test(a.name);
+  const isUniversal = a => /-universal\.apk$/i.test(a.name);
   const isSourceZip = a => /(?:source|src).*\.zip$/i.test(a.name);
   const isSourceTar = a => /(?:source|src).*\.tar\.gz$/i.test(a.name);
   const downloads = (assets, predicate = () => true) => assets.filter(predicate).reduce((sum, a) => sum + (Number.isSafeInteger(a.download_count) ? a.download_count : 0), 0);
@@ -22,6 +28,10 @@
     releases.sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
     const all = releases.flatMap(r => Array.isArray(r.assets) ? r.assets : []);
     $('apk-count').textContent = count(downloads(all, isApk));
+    for (const [predicate, id] of [[is32, '32'], [is64, '64'], [isUniversal, 'universal']]) {
+      const stats = count(downloads(all, predicate));
+      $('apk-count-' + id).textContent = stats;
+    }
     $('zip-count').textContent = count(downloads(all, isSourceZip));
     $('tar-count').textContent = count(downloads(all, isSourceTar));
     $('total-count').textContent = count(downloads(all));
@@ -42,11 +52,28 @@
     $('apk-version').textContent = version;
     $('release-date').textContent = `Released ${new Date(latest.published_at).toLocaleDateString('en', {year:'numeric',month:'long',day:'numeric',timeZone:'UTC'})} UTC`;
     const assets = Array.isArray(latest.assets) ? latest.assets : [];
-    const links = [[isApk, ['hero-apk', 'main-apk']], [isSourceZip, ['source-zip']], [isSourceTar, ['source-tar']]];
-    links.forEach(([predicate, ids]) => {
+    const links = [
+      [is32, ['apk-32']],
+      [is64, ['apk-64', 'hero-apk']],
+      [isUniversal, ['apk-universal']],
+      [isSourceZip, ['source-zip']],
+      [isSourceTar, ['source-tar']]
+    ];
+    for (const [predicate, ids] of links) {
       const asset = assets.find(predicate);
-      if (asset && /^https:\/\/github\.com\//.test(asset.browser_download_url)) ids.forEach(id => { $(id).href = asset.browser_download_url; });
-    });
+      if (!asset || !/^https:\/\/github\.com\//.test(asset.browser_download_url)) continue;
+      for (const id of ids) {
+        const el = $(id);
+        if (el) el.href = asset.browser_download_url;
+      }
+      const sizeId = predicate === is32 ? 'apk-size-32' : predicate === is64 ? 'apk-size-64' : predicate === isUniversal ? 'apk-size-universal' : null;
+      if (sizeId) {
+        const digest = String(asset.digest || '').replace(/^sha256:/, '');
+        $(sizeId).textContent = digest
+          ? `${formatSize(asset.size)} · sha256 ${digest.slice(0, 12)}…`
+          : `${formatSize(asset.size)}`;
+      }
+    }
     releases.forEach(r => {
       const item = document.createElement('div'); item.className = 'release-item';
       const group = document.createElement('div');
