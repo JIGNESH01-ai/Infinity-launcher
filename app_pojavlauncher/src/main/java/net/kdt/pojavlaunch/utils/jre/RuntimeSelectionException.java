@@ -16,6 +16,8 @@ public class RuntimeSelectionException extends Exception implements ContextExecu
     public static final int RUNTIME_STATE_INSTALLATION_FAILED = 0;
     public static final int RUNTIME_STATE_SELECTION_FAILED = 1;
     public static final int RUNTIME_STATE_INTERNAL_RUNTIME_MISSING = 2;
+    public static final int RUNTIME_STATE_ARCHITECTURE_MISMATCH = 3;
+    public static final int RUNTIME_STATE_XZ_UNAVAILABLE = 4;
     private final int mRuntimeState;
     private final int mRuntimeVersion;
 
@@ -33,6 +35,8 @@ public class RuntimeSelectionException extends Exception implements ContextExecu
             case RUNTIME_STATE_INSTALLATION_FAILED: msgString = R.string.runtime_error_install_failed; break;
             case RUNTIME_STATE_INTERNAL_RUNTIME_MISSING: msgString = R.string.runtime_error_missing; break;
             case RUNTIME_STATE_SELECTION_FAILED: msgString = R.string.multirt_nocompatiblert; break;
+            case RUNTIME_STATE_ARCHITECTURE_MISMATCH: msgString = R.string.runtime_error_architecture; break;
+            case RUNTIME_STATE_XZ_UNAVAILABLE: msgString = R.string.runtime_error_xz; break;
             default: throw new RuntimeException("Unknown runtime state");
         }
         builder.setMessage(activity.getString(msgString, mRuntimeVersion));

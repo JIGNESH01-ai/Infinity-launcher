@@ -127,16 +127,54 @@ android {
         unitTests.returnDefaultValues = true
     }
 
-    flavorDimensions  = ["runtime"]
-    
+    /*
+     * Distribution targets.
+     *
+     *  - universal: the historical, fully featured build. Contains every ABI
+     *    shipped by this project (arm64-v8a, armeabi-v7a, x86, x86_64) so that
+     *    Android picks the right native libraries at install time.
+     *  - arm64:     a real 64-bit ARM build. Every native component is compiled
+     *    or packaged for arm64-v8a only; no 32-bit executable code ships in it.
+     *  - arm32:     a real 32-bit ARM build. Every native component is compiled
+     *    or packaged for armeabi-v7a only.
+     *
+     * The ABI list of each flavor feeds both AGP's packaging step and the
+     * CMake builds of mojort/mojoawt/SDL/GLFW, so a per-ABI APK cannot
+     * silently contain code for another architecture. Each flavor also ships
+     * assets/native_abi.txt, read at startup by Architecture, so the running
+     * app knows which distribution it is.
+     */
+    flavorDimensions  = ["runtime", "abi"]
+
     productFlavors {
         full {
             dimension "runtime"
         }
-        
+
         noruntime {
             dimension "runtime"
             versionNameSuffix "-noruntime"
+        }
+
+        universal {
+            dimension "abi"
+            ndk {
+                abiFilters "arm64-v8a", "armeabi-v7a", "x86", "x86_64"
+            }
+        }
+
+        arm64 {
+            dimension "abi"
+            ndk {
+                abiFilters "arm64-v8a"
+            }
+        }
+
+        arm32 {
+            dimension "abi"
+            ndk {
+                abiFilters "armeabi-v7a"
+            }
         }
     }
 
@@ -225,11 +263,21 @@ android {
         aidl true
     }
 
-    // Full variants are distributed as the primary launcher APK. Each build
-    // type has its own output directory, so their filenames do not collide.
+    // Distribution APKs get an explicit, self-describing file name. Debug and
+    // nightly builds keep the historical "Infinity Launcher.apk" name so the
+    // existing CI artifacts and nightly workflow keep working unchanged.
     applicationVariants.all { variant ->
-        if (variant.flavorName == "full") {
-            variant.outputs.all { outputFileName = "Infinity Launcher.apk" }
+        String apkName
+        switch (variant.flavorName) {
+            case "fullUniversal": apkName = "Infinity-Launcher-Universal.apk"; break
+            case "fullArm64": apkName = "Infinity-Launcher-64bit.apk"; break
+            case "fullArm32": apkName = "Infinity-Launcher-32bit.apk"; break
+            case "full":
+            case "noruntime":
+                apkName = "Infinity Launcher.apk"; break
+        }
+        if (apkName != null) {
+            variant.outputs.all { outputFileName = apkName }
         }
     }
 }

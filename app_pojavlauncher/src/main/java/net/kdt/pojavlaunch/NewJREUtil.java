@@ -93,6 +93,24 @@ public class NewJREUtil {
         }
     }
 
+
+    /**
+     * Whether this installation can unpack the xz-compressed Java runtimes.
+     * The streaming decoder is pure Java ({@code org.tukaani:xz}) and the
+     * bundled pack200 converter ships for every supported ABI, so the only
+     * real precondition is that the installation contains native libraries
+     * for the ABI of the running process. A per-ABI APK that somehow ended up
+     * on an incompatible device therefore fails here with a clear message
+     * instead of failing halfway through a 40 MB extraction.
+     */
+    public static boolean canUnpackXzRuntimes() {
+        // xz decoding is implemented in pure Java by org.tukaani:xz, and the
+        // bundled unpack200 binary is shipped for every ABI the launcher
+        // supports. The only real constraint is that this installation contains
+        // native libraries for the ABI of this process.
+        return Architecture.supports(Tools.DEVICE_ARCHITECTURE);
+    }
+
     private static void throwInstallFail(InternalRuntime internalRuntime, Throwable cause) throws RuntimeSelectionException {
         RuntimeSelectionException e = new RuntimeSelectionException(RuntimeSelectionException.RUNTIME_STATE_INSTALLATION_FAILED, internalRuntime.majorVersion);
         e.initCause(cause);
@@ -159,6 +177,18 @@ public class NewJREUtil {
     public static void installNewJreIfNeeded(AssetManager assetManager, JVersionList.Version versionInfo) throws IOException, RuntimeSelectionException {
         //Now we have the reliable information to check if our runtime settings are good enough
         if (versionInfo.javaVersion == null || "jre-legacy".equalsIgnoreCase(versionInfo.javaVersion.component)) return;
+
+        // A per-ABI build only ships one set of native libraries. Java runtimes
+        // are architecture-specific, so refuse to hand out a runtime the current
+        // installation cannot actually load (for example a 64-bit device that
+        // installed the 32-bit APK).
+        int deviceArchitecture = Tools.DEVICE_ARCHITECTURE;
+        if (!Architecture.supports(deviceArchitecture)) {
+            throw new RuntimeSelectionException(RuntimeSelectionException.RUNTIME_STATE_ARCHITECTURE_MISMATCH, versionInfo.javaVersion.majorVersion);
+        }
+        if (!canUnpackXzRuntimes()) {
+            throw new RuntimeSelectionException(RuntimeSelectionException.RUNTIME_STATE_XZ_UNAVAILABLE, versionInfo.javaVersion.majorVersion);
+        }
 
         int gameRequiredVersion = versionInfo.javaVersion.majorVersion;
 

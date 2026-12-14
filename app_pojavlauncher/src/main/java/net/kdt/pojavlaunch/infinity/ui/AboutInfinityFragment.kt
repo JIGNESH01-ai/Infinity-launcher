@@ -101,7 +101,13 @@ class AboutInfinityFragment : Fragment() {
         badgeRow.addView(InfinityUi.makeBadge(ctx, "v${InfinityBranding.SEMVER} (${BuildConfig.VERSION_CODE})", accent).apply {
             layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(6))
         })
-        badgeRow.addView(InfinityUi.makeBadge(ctx, Build.SUPPORTED_ABIS.firstOrNull() ?: "ARM64", ContextCompat.getColor(ctx, R.color.inf_success)).apply {
+        val packagedAbi = when (net.kdt.pojavlaunch.Architecture.PACKAGE_ARCHITECTURE) {
+            "arm64-v8a" -> "64-bit ARM"
+            "armeabi-v7a" -> "32-bit ARM"
+            "universal" -> "Universal"
+            else -> Build.SUPPORTED_ABIS.firstOrNull() ?: "ARM64"
+        }
+        badgeRow.addView(InfinityUi.makeBadge(ctx, packagedAbi, ContextCompat.getColor(ctx, R.color.inf_success)).apply {
             layoutParams = InfinityUi.marginLp(width = ViewGroup.LayoutParams.WRAP_CONTENT, right = dp(6))
         })
         badgeRow.addView(InfinityUi.makeBadge(ctx, "Android ${Build.VERSION.RELEASE}", ContextCompat.getColor(ctx, R.color.inf_text_secondary)))

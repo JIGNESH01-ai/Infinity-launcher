@@ -494,6 +494,8 @@
     <string name="runtime_error_title">Runtime not available</string>
     <string name="runtime_error_missing">Java %d is not yet installed. Please choose another compatible runtime or connect to the Internet to install it automatically.</string>
     <string name="runtime_error_install_failed">Failed to install Java %d. Please check your Internet connection and try again.</string>
+    <string name="runtime_error_architecture">This Infinity Launcher build only contains native libraries for one CPU architecture, and it does not match the Java %d runtime. Install the APK that matches your device: 32-bit, 64-bit (recommended on ARM64 devices), or Universal.</string>
+    <string name="runtime_error_xz">Java %d cannot be unpacked on this device because the native components required for xz archives are unavailable in this build. The bundled Java 8 runtime is used instead where possible.</string>
     <string name="modloader_dl_install_legacy_fabric_instance">Create Legacy Fabric instance</string>
     <string name="instance_delete">Delete instance</string>
     <string name="instance_delete_confirmation">Are you sure you want to delete the instance? This will permanently delete all worlds, mods, resources and any other data in the instance directory. This action cannot be undone!</string>

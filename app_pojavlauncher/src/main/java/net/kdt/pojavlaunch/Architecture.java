@@ -12,6 +12,43 @@ public class Architecture {
 	public static final int ARCH_X86 = 0x4;
 	public static final int ARCH_X86_64 = 0x8;
 
+	/**
+	 * Architecture that the packaged native libraries were built for, as
+	 * recorded at build time in {@code assets/native_abi.txt} by the per-ABI
+	 * product flavors. One of "arm64-v8a", "armeabi-v7a", "universal", or
+	 * "unknown" if the archive does not declare it (e.g. a local ad-hoc build).
+	 *
+	 * This describes what is *inside* the APK. It is intentionally independent
+	 * from the device, because a 32-bit-only install cannot load a 64-bit
+	 * library even when the CPU supports it, and vice versa.
+	 */
+	public static String PACKAGE_ARCHITECTURE = "unknown";
+
+	/**
+	 * Whether this installation contains the native libraries required to run
+	 * {@code architecture}. A per-ABI install only ships one set of native
+	 * libraries, so a 64-bit device running the 32-bit build must not be told
+	 * that 64-bit runtimes are usable.
+	 */
+	public static boolean supports(int architecture) {
+		if (architecture == UNSUPPORTED_ARCH) return false;
+		if ("universal".equals(PACKAGE_ARCHITECTURE) || "unknown".equals(PACKAGE_ARCHITECTURE)) return true;
+		return PACKAGE_ARCHITECTURE.equals(archAsString(architecture));
+	}
+
+	/**
+	 * Installs the packaged ABI marker, if present, into PACKAGE_ARCHITECTURE.
+	 * Must be called with an AssetManager before any compatibility check.
+	 */
+	public static void loadPackagedArchitecture(android.content.res.AssetManager assets) {
+		try {
+			String declared = net.kdt.pojavlaunch.Tools.read(assets.open("native_abi.txt")).trim();
+			if (declared.length() > 0) PACKAGE_ARCHITECTURE = declared;
+		} catch (Throwable ignored) {
+			PACKAGE_ARCHITECTURE = "unknown";
+		}
+	}
+
 	/* On both 32-bit ARM and x86, the top 1GB is reserved for kernel use. */
 	public static final long ADDRESS_SPACE_LIMIT_32_BIT = 0xbfffffffL;
 	/*
@@ -33,7 +70,11 @@ public class Architecture {
 	 * @return If the device supports 64 bits architecture
 	 */
 	public static boolean is64BitsDevice(){
-		return Build.SUPPORTED_64_BIT_ABIS.length != 0;
+		// Process.is64Bit() reflects the ABI the current process was started
+		// with. That is what matters here: the 32-bit distribution keeps running
+		// as a 32-bit process even on a 64-bit device, so it cannot load a
+		// 64-bit Java runtime or a 64-bit native library.
+		return android.os.Process.is64Bit() && Build.SUPPORTED_64_BIT_ABIS.length != 0;
 	}
 
 	/**
@@ -67,6 +108,7 @@ public class Architecture {
 		//We check the whole range of supported ABIs,
 		//Since asus zenfones can place arm before their native instruction set.
 		String[] ABI = is64BitsDevice() ? Build.SUPPORTED_64_BIT_ABIS : Build.SUPPORTED_32_BIT_ABIS;
+		if (ABI.length == 0) ABI = Build.SUPPORTED_ABIS;
 		int comparedArch = is64BitsDevice() ? ARCH_X86_64 : ARCH_X86;
 		for (String str : ABI) {
 			if (archAsInt(str) == comparedArch) return true;

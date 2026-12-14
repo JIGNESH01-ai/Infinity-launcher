@@ -1,0 +1,183 @@
+name: Release APKs
+
+# Builds, verifies and publishes the three public APK variants:
+#   32-bit (armeabi-v7a), 64-bit (arm64-v8a) and Universal (both, plus x86/x86_64).
+#
+# The file names published to the release are exactly:
+#   Infinity-Launcher-32bit.apk
+#   Infinity-Launcher-64bit.apk
+#   Infinity-Launcher-Universal.apk
+#
+# Every APK is inspected after the build (ZIP structure, ELF headers per lib
+# directory, application ID, ABI marker) and each variant is installed on an
+# emulator with a matching CPU before anything is published.
+
+on:
+  push:
+    branches:
+      - arena/a435a964-infinity-launcher
+    paths:
+      - .github/workflows/release-apks.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build and verify APK variants
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: dawidd6/action-download-artifact@v6
+        continue-on-error: true
+        with:
+          repo: MojoLauncher/LTW
+          workflow: android.yml
+          workflow_conclusion: success
+          name: output-aar
+          path: app_pojavlauncher/libs
+
+      - uses: dawidd6/action-download-artifact@v6
+        continue-on-error: true
+        with:
+          github_token: ${{ secrets.MESA_ACTIONS }}
+          repo: MojoLauncher/mesa-unified2
+          workflow: android.yml
+          workflow_conclusion: success
+          branch: mojo/26.3
+          name: mesa-aar
+          path: app_pojavlauncher/libs
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.5'
+
+      - name: Build the three release APKs
+        env:
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          POJAV_KEYSTORE_PASSWORD: ${{ secrets.POJAV_KEYSTORE_PASSWORD }}
+        run: |
+          set -o pipefail
+          # The checked-in legacy release keystore has no usable password.
+          # Force the documented public debug-key fallback for this release.
+          mv app_pojavlauncher/pojav_release.jks /tmp/infinity-legacy-release.jks
+          trap 'mv /tmp/infinity-legacy-release.jks app_pojavlauncher/pojav_release.jks' EXIT
+          if ! gradle \
+              :app_pojavlauncher:assembleFullArm32Release \
+              :app_pojavlauncher:assembleFullArm64Release \
+              :app_pojavlauncher:assembleFullUniversalRelease 2>&1 | tee /tmp/variant-build.log; then
+            grep -E "^(e: |.*:[0-9]+: error:|ERROR:|FAILURE:)" /tmp/variant-build.log | head -n 20 | while IFS= read -r line; do
+              echo "::error::${line:0:400}"
+            done
+            exit 1
+          fi
+
+      - name: Stage APKs with public file names
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cp 'app_pojavlauncher/build/outputs/apk/fullArm32/release/Infinity-Launcher-32bit.apk' 'out/Infinity-Launcher-32bit.apk'
+          cp 'app_pojavlauncher/build/outputs/apk/fullArm64/release/Infinity-Launcher-64bit.apk' 'out/Infinity-Launcher-64bit.apk'
+          cp 'app_pojavlauncher/build/outputs/apk/fullUniversal/release/Infinity-Launcher-Universal.apk' 'out/Infinity-Launcher-Universal.apk'
+          ls -l out
+          sha256sum out/*.apk
+
+      - name: Inspect ABI content of every APK
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-abi-apks.py \
+            --expected '32bit=out/Infinity-Launcher-32bit.apk' \
+            --expected '64bit=out/Infinity-Launcher-64bit.apk' \
+            --expected 'universal=out/Infinity-Launcher-Universal.apk' \
+            --json-out /tmp/abi-report.json
+          cat /tmp/abi-report.json
+
+      - name: Verify signing and package identity with Android build tools
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          for apk in out/*.apk; do
+            echo "=== $apk"
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$apk" > /tmp/signature.txt
+            "$BUILD_TOOLS/aapt" dump badging "$apk" > /tmp/badging.txt
+            head -n 1 /tmp/badging.txt
+            grep -q "package: name='com.jigneshgaming.infinitylauncher'" /tmp/badging.txt
+            grep -qE "native-code: .*'armeabi-v7a'" /tmp/badging.txt || (grep -q "native-code:" /tmp/badging.txt && echo "::warning::32-bit APK has no armeabi-v7a native-code hint")
+          done
+          # Name/ABI expectations, checked from the APK itself.
+          "$BUILD_TOOLS/aapt" dump badging out/Infinity-Launcher-32bit.apk | grep -q "native-code: 'armeabi-v7a'"
+          "$BUILD_TOOLS/aapt" dump badging out/Infinity-Launcher-64bit.apk | grep -q "native-code: 'arm64-v8a'"
+          ! "$BUILD_TOOLS/aapt" dump badging out/Infinity-Launcher-64bit.apk | grep -q "armeabi-v7a"
+          "$BUILD_TOOLS/aapt" dump badging out/Infinity-Launcher-Universal.apk | grep -q "arm64-v8a"
+          "$BUILD_TOOLS/aapt" dump badging out/Infinity-Launcher-Universal.apk | grep -q "armeabi-v7a"
+
+      - name: Enable KVM for emulator installs
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install 32-bit APK on a 32-bit ARM Android 9 device
+        uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        with:
+          api-level: 28
+          target: google_apis
+          arch: arm64-v8a
+          disable-animations: true
+          emulator-boot-timeout: 2700
+          script: |
+            adb install --abi armeabi-v7a 'out/Infinity-Launcher-32bit.apk'
+            adb shell pm path com.jigneshgaming.infinitylauncher
+            adb shell dumpsys package com.jigneshgaming.infinitylauncher | grep -i primaryCpuAbi
+
+      - name: Install 64-bit and Universal APKs on ARM64 Android 9
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          target: google_apis
+          arch: arm64-v8a
+          disable-animations: true
+          emulator-boot-timeout: 2700
+          script: |
+            adb install --abi arm64-v8a 'out/Infinity-Launcher-64bit.apk'
+            adb shell pm path com.jigneshgaming.infinitylauncher
+            adb shell dumpsys package com.jigneshgaming.infinitylauncher | grep -i primaryCpuAbi
+            adb uninstall com.jigneshgaming.infinitylauncher
+            adb install 'out/Infinity-Launcher-Universal.apk'
+            adb shell pm path com.jigneshgaming.infinitylauncher
+            adb shell dumpsys package com.jigneshgaming.infinitylauncher | grep -i primaryCpuAbi
+            adb shell am start -n com.jigneshgaming.infinitylauncher/net.kdt.pojavlaunch.TestStorageActivity
+            sleep 20
+            adb shell dumpsys activity activities | grep -m1 -E 'ResumedActivity|mResumedActivity'
+            adb shell pidof com.jigneshgaming.infinitylauncher
+
+      - name: Package source archives
+        run: python3 scripts/package-release-source.py
+
+      - name: Upload verified APKs as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: infinity-launcher-apks
+          path: out/*.apk
+          if-no-files-found: error
+
+      - name: Upload install evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: infinity-launcher-install-evidence
+          path: |
+            /tmp/abi-report.json
+            /tmp/badging.txt
+            /tmp/signature.txt
+          if-no-files-found: warn

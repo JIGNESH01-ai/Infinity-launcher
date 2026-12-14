@@ -33,9 +33,15 @@ public class RTRecyclerViewAdapter extends PackageAdapter<RTRecyclerViewAdapter.
         mActivity = activity;
     }
 
+    /** Whether this installation can actually load a runtime built for the device. */
+    private static boolean packageSupportsDevice() {
+        return Architecture.supports(Tools.DEVICE_ARCHITECTURE);
+    }
+
     public void onBindViewHolder(@NonNull RTViewHolder holder, int position) {
         final List<Runtime> installedRuntimes = MultiRTUtils.getRuntimes();
-        final List<NewJREUtil.ExternalRuntime> downloadableRuntimes = MultiRTUtils.getRuntimesToDownload();
+        final List<NewJREUtil.ExternalRuntime> downloadableRuntimes =
+                packageSupportsDevice() ? MultiRTUtils.getRuntimesToDownload() : java.util.Collections.emptyList();
 
         if (position < installedRuntimes.size()) {
             holder.bind(installedRuntimes.get(position), position);
@@ -46,7 +52,8 @@ public class RTRecyclerViewAdapter extends PackageAdapter<RTRecyclerViewAdapter.
     }
     protected RTViewHolder abstractHolder(View recyclableView) { return new RTViewHolder(recyclableView); }
     public int getItemCount() {
-        return MultiRTUtils.getRuntimes().size() + MultiRTUtils.getRuntimesToDownload().size();
+        int downloadable = packageSupportsDevice() ? MultiRTUtils.getRuntimesToDownload().size() : 0;
+        return MultiRTUtils.getRuntimes().size() + downloadable;
     }
     public boolean isDefaultRuntime(Runtime rt) { return LauncherPreferences.PREF_DEFAULT_RUNTIME.equals(rt.name); }
 
