@@ -23,8 +23,24 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import zipfile
+
+IN_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
+
+
+def emit(message: str) -> None:
+    """Print a line, and mirror it as a GitHub Actions annotation when in CI."""
+    print(message)
+    if IN_ACTIONS:
+        print(f"::error::{message}")
+
+
+def info(message: str) -> None:
+    print(message)
+    if IN_ACTIONS:
+        print(f"::notice::{message}")
 
 PACKAGE_ID = "com.jigneshgaming.infinitylauncher"
 EXPECTED_ABIS = {
@@ -168,13 +184,17 @@ def main() -> int:
         try:
             report = inspect_apk(path, kind)
             reports.append(report)
+            info(f"{kind} APK verified: ABIs {', '.join(report['abi_directories'])}; "
+                 + "; ".join(f"{abi}: {len(libs)} libraries" for abi, libs in report["libraries"].items()))
             print(f"OK  {kind:9s} {path}")
             print(f"    ABIs: {', '.join(report['abi_directories'])}")
             for abi in report["abi_directories"]:
                 print(f"    {abi}: {len(report['libraries'][abi])} libraries")
+                for library in sorted(report["libraries"][abi]):
+                    print(f"        {library}")
         except VerificationError as exc:
             failures.append(str(exc))
-            print(f"FAIL {kind:9s} {path}: {exc}", file=sys.stderr)
+            emit(f"ABI verification failed for the {kind} APK ({path}): {exc}")
 
     if args.json_out:
         with open(args.json_out, "w", encoding="utf-8") as handle:
