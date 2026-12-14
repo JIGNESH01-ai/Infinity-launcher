@@ -4,8 +4,9 @@
 This script inspects an APK itself; it never trusts a filename or a build
 report. For each APK it checks:
 
-  * the ZIP is structurally valid and uses stored (uncompressed) native
-    libraries, which is required for Android to load them;
+  * the ZIP is structurally valid; native libraries may be stored or deflated
+    because the launcher ships with useLegacyPackaging, which makes Android
+    extract them to the app's lib directory at install time;
   * every packaged lib/*/*.so is an ELF file whose header matches the ABI of
     the directory it lives in (a renamed copy for another CPU is rejected);
   * the zip's architecture marker (assets/native_abi.txt) agrees with the
@@ -43,10 +44,18 @@ def info(message: str) -> None:
         print(f"::notice::{message}")
 
 PACKAGE_ID = "com.jigneshgaming.infinitylauncher"
+# The exact ABI directories each public APK must contain. The universal APK
+# also carries x86/x86_64 so it can be installed on emulators and x86 tablets;
+# the per-ABI ARM APKs must contain nothing but their own architecture.
 EXPECTED_ABIS = {
     "32bit": ["armeabi-v7a"],
     "64bit": ["arm64-v8a"],
-    "universal": ["armeabi-v7a", "arm64-v8a"],
+    "universal": ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"],
+}
+REQUIRED_ABIS = {
+    "32bit": ["armeabi-v7a"],
+    "64bit": ["arm64-v8a"],
+    "universal": ["arm64-v8a", "armeabi-v7a"],
 }
 # Native libraries that must be shipped for every supported ABI. The first
 # four are produced by the project's own CMake build; libmobileglues.so comes
@@ -129,9 +138,6 @@ def inspect_apk(path: str, kind: str) -> dict:
             if not (name.startswith("lib/") and name.endswith(".so")):
                 continue
             abi = name.split("/")[1]
-            entry = archive.getinfo(name)
-            if entry.compress_type != zipfile.ZIP_STORED:
-                raise VerificationError(f"{path}: {name} is compressed; Android cannot load it")
             header = archive.read(name)[:64]
             machine = elf_identity(header)
             if machine != ABI_ELF[abi]:
@@ -141,7 +147,7 @@ def inspect_apk(path: str, kind: str) -> dict:
                 )
             report["libraries"].setdefault(abi, []).append(name.rsplit("/", 1)[-1])
 
-        for abi in expected:
+        for abi in REQUIRED_ABIS[kind]:
             present = set(report["libraries"].get(abi, []))
             missing = [lib for lib in REQUIRED_LIBRARIES if lib not in present]
             if missing:
@@ -163,6 +169,7 @@ def inspect_apk(path: str, kind: str) -> dict:
         if needle not in manifest:
             raise VerificationError(f"{path}: application ID {PACKAGE_ID} not found in the manifest")
 
+    report["libraries"] = {abi: sorted(set(libs)) for abi, libs in report["libraries"].items()}
     return report
 
 
