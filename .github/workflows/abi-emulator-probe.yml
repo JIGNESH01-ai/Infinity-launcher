@@ -1,0 +1,72 @@
+name: Probe ARM emulators
+on:
+  push:
+    branches:
+      - arena/a435a964-infinity-launcher
+    paths:
+      - .github/workflows/abi-emulator-probe.yml
+  workflow_dispatch:
+
+jobs:
+  linux-arm64-image:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot arm64 Android 9 image on x86_64 host
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          target: google_apis
+          arch: arm64-v8a
+          emulator-boot-timeout: 2700
+          script: |
+            set -x
+            adb shell getprop ro.product.cpu.abi
+            adb shell getprop ro.product.cpu.abilist
+            adb shell getprop ro.build.version.sdk
+
+  macos-arm64-image:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - name: Boot arm64 Android 9 image on Apple silicon
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          target: google_apis
+          arch: arm64-v8a
+          emulator-boot-timeout: 2700
+          script: |
+            set -x
+            adb shell getprop ro.product.cpu.abi
+            adb shell getprop ro.product.cpu.abilist
+            adb shell getprop ro.build.version.sdk
+
+  linux-arm32-image:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot armeabi-v7a API 25 image (highest available 32-bit image)
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 25
+          target: default
+          arch: armeabi-v7a
+          emulator-boot-timeout: 2100
+          script: |
+            set -x
+            adb shell getprop ro.product.cpu.abi
+            adb shell getprop ro.product.cpu.abilist
+            adb shell getprop ro.build.version.sdk
