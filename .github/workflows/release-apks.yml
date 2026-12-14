@@ -27,7 +27,7 @@ jobs:
   build:
     name: Build and verify APK variants
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,8 +76,11 @@ jobs:
               :app_pojavlauncher:assembleFullArm32Release \
               :app_pojavlauncher:assembleFullArm64Release \
               :app_pojavlauncher:assembleFullUniversalRelease 2>&1 | tee /tmp/variant-build.log; then
-            grep -E "^(e: |.*:[0-9]+: error:|ERROR:|FAILURE:)" /tmp/variant-build.log | head -n 20 | while IFS= read -r line; do
-              echo "::error::${line:0:400}"
+            # Surface the actual Gradle failure. ABI errors are usually in the
+            # "What went wrong" / "Caused by" blocks rather than the first
+            # "e:" line, so print the tail of the log too.
+            awk '/^FAILURE:/{p=1} p{print; if (++n == 60) exit}' /tmp/variant-build.log | while IFS= read -r line; do
+              echo "::error::${line:0:1000}"
             done
             exit 1
           fi
