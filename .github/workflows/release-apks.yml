@@ -18,6 +18,9 @@ on:
       - arena/a435a964-infinity-launcher
     paths:
       - .github/workflows/release-apks.yml
+      - app_pojavlauncher/build.gradle
+      - app_pojavlauncher/src/**
+      - scripts/verify-abi-apks.py
   workflow_dispatch:
 
 permissions:
