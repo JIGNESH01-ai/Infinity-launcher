@@ -263,18 +263,16 @@ android {
         aidl true
     }
 
-    // Distribution APKs get an explicit, self-describing file name. Debug and
-    // nightly builds keep the historical "Infinity Launcher.apk" name so the
-    // existing CI artifacts and nightly workflow keep working unchanged.
+    // Only the public release build gets a distribution-specific name. Debug
+    // and nightly artifacts keep Gradle's default naming so existing CI and
+    // developer workflows continue to work unchanged.
     applicationVariants.all { variant ->
+        if (variant.buildType.name != "release") return
         String apkName
         switch (variant.flavorName) {
             case "fullUniversal": apkName = "Infinity-Launcher-Universal.apk"; break
             case "fullArm64": apkName = "Infinity-Launcher-64bit.apk"; break
             case "fullArm32": apkName = "Infinity-Launcher-32bit.apk"; break
-            case "full":
-            case "noruntime":
-                apkName = "Infinity Launcher.apk"; break
         }
         if (apkName != null) {
             variant.outputs.all { outputFileName = apkName }

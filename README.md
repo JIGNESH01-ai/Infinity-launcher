@@ -86,22 +86,53 @@ Infinity Launcher is a native Android **Minecraft: Java Edition** launcher built
 ### Optional Native Graphics AARs
 CI fetches optional `LTW` and `mesa-unified2` `.aar` bundles into `app_pojavlauncher/libs/`. For local builds, drop those AARs into `app_pojavlauncher/libs/` or trigger the GitHub Actions workflow.
 
+### APK variants
+Every native component (mojort, mojoawt, SDL3, GLWF, MobileGlues, ANGLE, SPIR-V
+Cross, shaderc, and the bundled Java 8 runtime) is built or selected per CPU
+architecture. Three public release APKs are produced from those real per-ABI
+builds, not from renamed copies:
+
+| Variant | Gradle task | Native ABI | File name |
+| --- | --- | --- | --- |
+| 32-bit | `assembleFullArm32Release` | `armeabi-v7a` only | `Infinity-Launcher-32bit.apk` |
+| 64-bit | `assembleFullArm64Release` | `arm64-v8a` only | `Infinity-Launcher-64bit.apk` |
+| Universal | `assembleFullUniversalRelease` | `arm64-v8a`, `armeabi-v7a` (+ x86/x86_64 for emulators) | `Infinity-Launcher-Universal.apk` |
+
+The Universal APK is the only build that contains more than one ABI. Each
+release APK embeds the ABI it was built for in `assets/native_abi.txt`; the
+launcher reads that file at startup, shows it in **Settings → About Infinity**,
+writes it to the log, and refuses to offer a Java runtime whose architecture the
+installed APK cannot load. `scripts/verify-abi-apks.py` re-checks every APK's
+ELF headers, library directories, and application ID after the build.
+
+There is no x86/x86_64-only download: those ABIs are only shipped inside the
+Universal APK so that Android emulators and x86 tablets can install it.
+
 ### Gradle Commands
 ```bash
 # Initialize native submodules
 git submodule update --init --recursive
 
 # Run JVM unit tests
-./gradlew :app_pojavlauncher:testNoruntimeDebugUnitTest
+./gradlew :app_pojavlauncher:testNoruntimeUniversalDebugUnitTest
 
 # Build Debug APK (without bundled Java 8 runtime — smaller APK)
-./gradlew :app_pojavlauncher:assembleNoruntimeDebug
+./gradlew :app_pojavlauncher:assembleNoruntimeUniversalDebug
 
 # Build Debug APK (with bundled Java 8 runtime)
-./gradlew :app_pojavlauncher:assembleFullDebug
+./gradlew :app_pojavlauncher:assembleFullUniversalDebug
 
-# Build Release APK (uses pojav_release.jks if present, otherwise falls back to debug.keystore)
-./gradlew :app_pojavlauncher:assembleFullRelease
+# Build the three public release APKs (uses pojav_release.jks if present,
+# otherwise falls back to the checked-in public debug keystore)
+./gradlew :app_pojavlauncher:assembleFullArm32Release \
+          :app_pojavlauncher:assembleFullArm64Release \
+          :app_pojavlauncher:assembleFullUniversalRelease
+
+# Verify what actually landed inside each APK
+python3 scripts/verify-abi-apks.py \
+  --expected 32bit=app_pojavlauncher/build/outputs/apk/fullArm32/release/Infinity-Launcher-32bit.apk \
+  --expected 64bit=app_pojavlauncher/build/outputs/apk/fullArm64/release/Infinity-Launcher-64bit.apk \
+  --expected universal=app_pojavlauncher/build/outputs/apk/fullUniversal/release/Infinity-Launcher-Universal.apk
 ```
 
 Optional environment variables:
