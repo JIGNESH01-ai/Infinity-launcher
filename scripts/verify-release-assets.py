@@ -33,16 +33,9 @@ def annotate(level: str, message: str) -> None:
         print(f"::{level}::{message}")
 
 
-def download(url: str, destination: str, token: str | None = None) -> str:
-    """Download an asset. Returns the sha256 of the response body.
-
-    The token is only used for the asset download because GitHub throttles
-    repeated anonymous asset fetches from the same IP. The release metadata
-    above is read anonymously, which already proves the release is public.
-    """
+def download(url: str, destination: str) -> str:
+    """Download a public release asset without sending credentials."""
     headers = {"Accept": "application/octet-stream"}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers)
     digest = hashlib.sha256()
     with urllib.request.urlopen(request, timeout=120) as response, open(destination, "wb") as handle:
@@ -58,12 +51,9 @@ def download(url: str, destination: str, token: str | None = None) -> str:
 
 
 def api_json(url: str) -> dict:
-    # The GitHub REST API allows anonymous reads for public repositories, but
-    # the rate limit is low; pass the workflow token when one is available.
+    # Do not send a workflow token here: the API response itself is part of the
+    # check that the release can be read by an anonymous visitor.
     headers = {"Accept": "application/vnd.github+json"}
-    token = os.environ.get("GH_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.load(response)
@@ -94,8 +84,11 @@ def main() -> int:
         annotate("error", f"Release {args.tag} is not publicly readable: HTTP {exc.code}")
         return 1
 
-    if release.get("draft"):
-        annotate("error", f"Release {args.tag} is still a draft")
+    if release.get("draft") or release.get("prerelease"):
+        annotate("error", f"Release {args.tag} is not a public stable release")
+        return 1
+    if "CHANGELOG.md" not in (release.get("body") or ""):
+        annotate("error", "Release notes do not link to the changelog")
         return 1
     annotate("notice", f"Public release: {release['html_url']}")
     assets = {asset["name"]: asset for asset in release.get("assets", [])}
@@ -114,13 +107,17 @@ def main() -> int:
         for name, asset in sorted(assets.items()):
             destination = os.path.join(workdir, name)
             try:
-                actual = download(asset["browser_download_url"], destination, os.environ.get("GH_TOKEN"))
+                actual = download(asset["browser_download_url"], destination)
             except Exception as exc:  # network/proxy errors must not be reported as success
                 failures.append(f"{name}: anonymous download failed ({exc})")
                 annotate("error", failures[-1])
                 continue
             digest = (asset.get("digest") or "").removeprefix("sha256:")
-            if digest and digest != actual:
+            if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest.lower()):
+                failures.append(f"{name}: GitHub did not report a valid SHA-256 digest")
+                annotate("error", failures[-1])
+                continue
+            if digest.lower() != actual:
                 failures.append(f"{name}: sha256 {actual} != GitHub digest {digest}")
                 annotate("error", failures[-1])
                 continue
@@ -145,14 +142,16 @@ def main() -> int:
                 failures.append(f"{name}: published bytes differ from the locally verified APK")
                 annotate("error", failures[-1])
 
-        # Source archives must round-trip byte for byte as well.
+        # Attached source/changelog files must round-trip byte for byte too.
         for name, path in expected_sources.items():
             if name not in downloaded:
                 continue
-            with open(path, "rb") as handle:
-                if hashlib.sha256(handle.read()).hexdigest() != hashlib.sha256(open(downloaded[name], "rb").read()).hexdigest():
-                    failures.append(f"{name}: published source archive differs from the locally built one")
-                    annotate("error", failures[-1])
+            with open(path, "rb") as local_handle, open(downloaded[name], "rb") as public_handle:
+                local_digest = hashlib.sha256(local_handle.read()).hexdigest()
+                public_digest = hashlib.sha256(public_handle.read()).hexdigest()
+            if local_digest != public_digest:
+                failures.append(f"{name}: published asset differs from the local file")
+                annotate("error", failures[-1])
 
         # Re-run the ABI inspection on the bytes that the public actually gets.
         if all(expected_apks[kind] in downloaded for kind in expected_apks):

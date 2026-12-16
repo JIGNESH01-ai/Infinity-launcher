@@ -9,8 +9,10 @@ name: Release APKs
 #   Infinity-Launcher-Universal.apk
 #
 # Every APK is inspected after the build (ZIP structure, ELF headers per lib
-# directory, application ID, ABI marker) and each variant is installed on an
-# emulator with a matching CPU before anything is published.
+# directory, Java runtime payload, application ID and ABI marker). The Universal
+# APK is installed and smoke-launched on an Android 9 x86_64 emulator; the ARM-
+# only builds receive static native/runtime checks because hosted runners lack
+# Android 9 ARM devices.
 
 on:
   push:
@@ -20,8 +22,14 @@ on:
       - .github/workflows/release-apks.yml
       - app_pojavlauncher/build.gradle
       - app_pojavlauncher/src/**
+      - scripts/package-release-source.py
       - scripts/verify-abi-apks.py
+      - scripts/verify-release-assets.py
+      - CHANGELOG.md
+      - RELEASE_NOTES.md
+      - KNOWN_ISSUES.md
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: write
@@ -78,6 +86,7 @@ jobs:
           # it was moved aside in the previous step so build.gradle falls back
           # to the documented public debug keystore for all three APKs.
           if ! gradle \
+              :app_pojavlauncher:testNoruntimeUniversalDebugUnitTest \
               :app_pojavlauncher:assembleFullArm32Release \
               :app_pojavlauncher:assembleFullArm64Release \
               :app_pojavlauncher:assembleFullUniversalRelease 2>&1 | tee /tmp/variant-build.log; then
@@ -90,6 +99,13 @@ jobs:
             exit 1
           fi
 
+      - name: Restore the legacy keystore for source packaging
+        if: always()
+        run: |
+          if [ -f /tmp/infinity-legacy-release.jks ]; then
+            mv /tmp/infinity-legacy-release.jks app_pojavlauncher/pojav_release.jks
+          fi
+
       - name: Stage APKs with public file names
         run: |
           set -euo pipefail
@@ -100,7 +116,8 @@ jobs:
           ls -l out
           sha256sum out/*.apk
 
-      - name: Inspect ABI content of every APK
+      - name: Inspect ABI content and runtime payload of every APK
+        id: abi_inspection
         run: |
           set -euo pipefail
           python3 scripts/verify-abi-apks.py \
@@ -135,9 +152,12 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # GitHub's x86_64 Linux runners have KVM, so the universal APK (which
-      # includes x86_64) can really be installed and launched on Android 9 here.
+      # GitHub's x86_64 Linux runners have KVM, so the Universal APK (which
+      # includes x86_64) can be installed and its launcher UI smoke-tested on
+      # Android 9 here. ARM-only APKs are checked structurally below; hosted
+      # x86_64 runners cannot execute ARM Android system images.
       - name: Install and launch the Universal APK on Android 9 x86_64
+        id: universal_emulator_smoke
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 28
@@ -146,51 +166,89 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           script: |
-            set -e
-            adb install 'out/Infinity-Launcher-Universal.apk'
-            adb shell pm path com.jigneshgaming.infinitylauncher
-            adb shell dumpsys package com.jigneshgaming.infinitylauncher | grep -i primaryCpuAbi
-            adb shell am start -W -n com.jigneshgaming.infinitylauncher/net.kdt.pojavlaunch.TestStorageActivity
-            sleep 25
-            adb shell pidof com.jigneshgaming.infinitylauncher
-            adb shell dumpsys activity activities | grep -m1 -E 'ResumedActivity|mResumedActivity'
-            mkdir -p "$GITHUB_WORKSPACE/out/install-evidence"
-            adb logcat -d > "$GITHUB_WORKSPACE/out/install-evidence/logcat.txt"
-            adb shell dumpsys package com.jigneshgaming.infinitylauncher > "$GITHUB_WORKSPACE/out/install-evidence/package.txt"
+            # The emulator action runs this script with /usr/bin/sh. Keep it
+            # POSIX-compatible: no `pipefail`, arrays, PIPESTATUS, or Bash-only
+            # parameter expansion.
+            set -eu
+            PACKAGE='com.jigneshgaming.infinitylauncher'
+            EVIDENCE="$GITHUB_WORKSPACE/out/install-evidence"
+            mkdir -p "$EVIDENCE"
+            on_exit() {
+              result=$?
+              trap - 0
+              adb logcat -d -v threadtime > "$EVIDENCE/logcat.txt" 2>&1 || true
+              adb shell dumpsys package "$PACKAGE" > "$EVIDENCE/package.txt" 2>&1 || true
+              adb shell dumpsys activity activities > "$EVIDENCE/activity-state.txt" 2>&1 || true
+              exit "$result"
+            }
+            trap on_exit 0
+            run() {
+              label="$1"
+              shift
+              printf '\n--- %s ---\n' "$label" >> "$EVIDENCE/smoke.log"
+              printf '$ %s\n' "$*" >> "$EVIDENCE/smoke.log"
+              if "$@" > "$EVIDENCE/last-command.log" 2>&1; then
+                cat "$EVIDENCE/last-command.log" >> "$EVIDENCE/smoke.log"
+              else
+                result=$?
+                cat "$EVIDENCE/last-command.log" >> "$EVIDENCE/smoke.log"
+                summary=$(tail -n 8 "$EVIDENCE/last-command.log" | tr '\n' ' ')
+                echo "::error::${label} failed (exit ${result}): ${summary}"
+                return "$result"
+              fi
+            }
+            run 'Emulator ABI' adb shell getprop ro.product.cpu.abi
+            if ! grep -F 'x86_64' "$EVIDENCE/last-command.log" > /dev/null; then
+              echo '::error::Smoke test requires the configured x86_64 Android emulator.'
+              exit 1
+            fi
+            run 'Install Universal APK' adb install -r "$GITHUB_WORKSPACE/out/Infinity-Launcher-Universal.apk"
+            run 'Installed package path' adb shell pm path "$PACKAGE"
+            run 'Grant Android 9 read permission' adb shell pm grant "$PACKAGE" android.permission.READ_EXTERNAL_STORAGE
+            run 'Grant Android 9 write permission' adb shell pm grant "$PACKAGE" android.permission.WRITE_EXTERNAL_STORAGE
+            run 'Start launcher entry activity' adb shell am start -W -n "$PACKAGE/net.kdt.pojavlaunch.TestStorageActivity"
+            sleep 20
+            attempt=0
+            while [ "$attempt" -lt 24 ]; do
+              adb logcat -d -v brief > "$EVIDENCE/current-logcat.txt" 2>&1 || true
+              if grep -F 'Bundled Java 8 runtime installed successfully.' "$EVIDENCE/current-logcat.txt" > /dev/null; then
+                break
+              fi
+              if grep -F 'Internal JRE unpack failed' "$EVIDENCE/current-logcat.txt" > /dev/null; then
+                echo '::error::Bundled Java 8 runtime installation failed on the emulator.'
+                exit 1
+              fi
+              attempt=$((attempt + 1))
+              sleep 5
+            done
+            adb logcat -d -v brief > "$EVIDENCE/current-logcat.txt" 2>&1 || true
+            if ! grep -F 'Bundled Java 8 runtime installed successfully.' "$EVIDENCE/current-logcat.txt" > /dev/null; then
+              echo '::error::Bundled Java 8 runtime installation did not complete within two minutes.'
+              exit 1
+            fi
+            run 'Launcher process remains alive' adb shell pidof "$PACKAGE:launcher"
+            run 'Capture resumed activity' adb shell dumpsys activity activities
+            cp "$EVIDENCE/last-command.log" "$EVIDENCE/activity-state.txt"
+            if grep -E 'ResumedActivity|mResumedActivity' "$EVIDENCE/activity-state.txt" | grep -F "$PACKAGE/net.kdt.pojavlaunch.LauncherActivity" > /dev/null; then
+              echo 'LauncherActivity is resumed.' >> "$EVIDENCE/smoke.log"
+            else
+              echo '::error::LauncherActivity was not resumed after startup. Inspect install-evidence logs.'
+              exit 1
+            fi
 
       - name: Upload install evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: infinity-launcher-install-evidence
           path: out/install-evidence
           if-no-files-found: warn
 
-      # ARM emulator images cannot boot on GitHub-hosted x86_64 runners (no
-      # nested ARM virtualisation on that fleet). The ARM install test is kept
-      # as an advisory step so the missing infrastructure is visible in the log
-      # rather than silently skipped. The architecture proof for the two ARM
-      # APKs comes from the blocking ABI inspection above.
-      - name: ARM emulator install (advisory)
-        uses: reactivecircus/android-emulator-runner@v2
-        continue-on-error: true
-        with:
-          api-level: 28
-          target: google_apis
-          arch: arm64-v8a
-          disable-animations: true
-          emulator-boot-timeout: 1200
-          script: |
-            adb install --abi arm64-v8a 'out/Infinity-Launcher-64bit.apk'
-            adb shell pm path com.jigneshgaming.infinitylauncher
-            adb shell dumpsys package com.jigneshgaming.infinitylauncher | grep -i primaryCpuAbi
-            adb uninstall com.jigneshgaming.infinitylauncher
-            adb install --abi armeabi-v7a 'out/Infinity-Launcher-32bit.apk'
-            adb shell dumpsys package com.jigneshgaming.infinitylauncher | grep -i primaryCpuAbi
-
       - name: Package source archives
         run: python3 scripts/package-release-source.py
 
-      - name: Upload verified APKs as workflow artifacts
+      - name: Upload ABI-verified APKs as workflow artifacts
+        if: ${{ always() && steps.abi_inspection.conclusion == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: infinity-launcher-apks
@@ -198,6 +256,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload build and ABI evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: infinity-launcher-evidence
@@ -226,11 +285,10 @@ jobs:
             'out/Infinity-Launcher-Universal.apk' \
             out/Infinity-Launcher-Source.zip \
             out/Infinity-Launcher-Source.tar.gz \
+            CHANGELOG.md \
             --clobber
 
       - name: Verify the public release anonymously
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python3 scripts/verify-release-assets.py \
@@ -240,4 +298,5 @@ jobs:
             --map '64bit=out/Infinity-Launcher-64bit.apk' \
             --map 'universal=out/Infinity-Launcher-Universal.apk' \
             --source-map out/Infinity-Launcher-Source.zip \
-            --source-map out/Infinity-Launcher-Source.tar.gz
+            --source-map out/Infinity-Launcher-Source.tar.gz \
+            --source-map CHANGELOG.md

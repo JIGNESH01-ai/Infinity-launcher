@@ -49,7 +49,8 @@
     const version = latest.tag_name;
     $('hero-version').textContent = version.toUpperCase();
     $('release-version').textContent = version.toUpperCase();
-    $('apk-version').textContent = version;
+    $('changelog-link').href = `https://github.com/${repo}/blob/${encodeURIComponent(version)}/CHANGELOG.md`;
+    $('readme-build-link').href = `https://github.com/${repo}/blob/${encodeURIComponent(version)}/README.md#building-from-source`;
     $('release-date').textContent = `Released ${new Date(latest.published_at).toLocaleDateString('en', {year:'numeric',month:'long',day:'numeric',timeZone:'UTC'})} UTC`;
     const assets = Array.isArray(latest.assets) ? latest.assets : [];
     const links = [

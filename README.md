@@ -106,8 +106,16 @@ The Universal APK is the only build that contains more than one ABI. Each
 release APK embeds the ABI it was built for in `assets/native_abi.txt`; the
 launcher reads that file at startup, shows it in **Settings → About Infinity**,
 writes it to the log, and refuses to offer a Java runtime whose architecture the
-installed APK cannot load. `scripts/verify-abi-apks.py` re-checks every APK's
-ELF headers, library directories, and application ID after the build.
+installed APK cannot load. The bundled Java 8 base is shared, but its native
+runtime archive is filtered per package: the 32-bit APK carries only `bin-arm`,
+the 64-bit APK only `bin-arm64`, and Universal carries the matching ARM plus
+x86/x86_64 bundles. Java 17, 21, and 25 runtimes are downloaded on demand and
+selected only when the upstream runtime feed supplies the current ABI. Minecraft
+versions and third-party mods can impose additional native/Java constraints;
+32-bit ARM devices are not guaranteed to run every modern Minecraft version.
+`scripts/verify-abi-apks.py` re-checks every APK's ELF headers, library
+inventories, Java 8 runtime tar contents (including the ABI and location of
+`libjvm.so`), ABI marker, and application ID after the build.
 
 There is no x86/x86_64-only download: those ABIs are only shipped inside the
 Universal APK so that Android emulators and x86 tablets can install it.

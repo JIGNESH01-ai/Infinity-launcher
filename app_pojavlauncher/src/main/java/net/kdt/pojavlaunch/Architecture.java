@@ -33,7 +33,22 @@ public class Architecture {
 	public static boolean supports(int architecture) {
 		if (architecture == UNSUPPORTED_ARCH) return false;
 		if ("universal".equals(PACKAGE_ARCHITECTURE) || "unknown".equals(PACKAGE_ARCHITECTURE)) return true;
-		return PACKAGE_ARCHITECTURE.equals(archAsString(architecture));
+		return PACKAGE_ARCHITECTURE.equals(archAsAbi(architecture));
+	}
+
+	/**
+	 * Convert an architecture value into the Android ABI directory name used
+	 * inside APKs. This intentionally differs from {@link #archAsString(int)},
+	 * whose shorter "arm"/"arm64" values are used by the Java runtime server.
+	 */
+	public static String archAsAbi(int arch) {
+		switch (arch) {
+			case ARCH_ARM64: return "arm64-v8a";
+			case ARCH_ARM: return "armeabi-v7a";
+			case ARCH_X86_64: return "x86_64";
+			case ARCH_X86: return "x86";
+			default: return "UNSUPPORTED_ABI";
+		}
 	}
 
 	/**
@@ -66,8 +81,8 @@ public class Architecture {
 	}
 
 	/**
-	 * Tell us if the device supports 64 bits architecture
-	 * @return If the device supports 64 bits architecture
+	 * Whether the current app process runs as 64-bit on 64-bit-capable hardware.
+	 * @return true when this process can load 64-bit native libraries.
 	 */
 	public static boolean is64BitsDevice(){
 		// Process.is64Bit() reflects the ABI the current process was started
@@ -78,9 +93,9 @@ public class Architecture {
 	}
 
 	/**
-	 * Tell us if the device supports 32 bits architecture
-	 * Note, that a 64 bits device won't be reported as supporting 32 bits.
-	 * @return If the device supports 32 bits architecture
+	 * Whether the current app process runs as 32-bit. A 32-bit APK on 64-bit
+	 * hardware returns true because it cannot load 64-bit libraries.
+	 * @return true when this process is 32-bit
 	 */
 	public static boolean is32BitsDevice(){
 		return !is64BitsDevice();

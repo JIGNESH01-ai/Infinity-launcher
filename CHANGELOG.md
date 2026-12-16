@@ -2,7 +2,7 @@
 
 All notable changes to **Infinity Launcher** (*Made by JIGNESHGAMING*) are documented here.
 
-## [2.1.0] — 2026-12-14
+## [2.1.0] — 2026-12-05
 
 ### Added
 - **Three real APK variants.** The release pipeline now builds and publishes
@@ -20,22 +20,30 @@ All notable changes to **Infinity Launcher** (*Made by JIGNESHGAMING*) are docum
   **Settings → About Infinity**, logs it, and refuses to offer a Java runtime
   whose architecture the installed APK cannot load (for example, a 64-bit
   runtime on a 32-bit-only install).
-- **Automated ABI proof.** `scripts/verify-abi-apks.py` inspects every built
-  APK: ZIP structure, ELF machine/class of every `lib/<abi>/*.so`, the required
-  native libraries per ABI, the packaged ABI marker, and the unchanged
-  application ID. `scripts/verify-release-assets.py` repeats the inspection on
-  the anonymously downloaded public release assets and checks them against
-  the exact bytes that were built and tested.
+- **Automated ABI and runtime proof.** `scripts/verify-abi-apks.py` inspects
+  every built APK: ZIP structure, ELF machine/class of every `lib/<abi>/*.so`,
+  required native libraries, valid Java 8 XZ/tar payloads, every ELF inside each
+  ABI runtime pack, the matching `libjvm.so` path and packed `rt.jar` classes,
+  the packaged ABI marker, and the unchanged application ID. `scripts/verify-release-assets.py`
+  repeats the inspection on anonymously downloaded public assets and compares
+  them with the exact bytes built by CI. Unit tests cover architecture/runtime
+  matching so a 32-bit package cannot select a 64-bit Java runtime (or vice versa).
 
 ### Changed
 - `Process.is64Bit()` is now part of the 64-bit detection so a 32-bit install on
   a 64-bit device correctly behaves as a 32-bit process.
-- The universal APK is the only build that still contains x86/x86_64 libraries;
+- The universal APK is the only build that contains x86/x86_64 libraries;
   the 32-bit and 64-bit APKs are strictly single-ABI.
+- Fixed runtime ABI matching: packaged markers such as `armeabi-v7a` and
+  `arm64-v8a` are now compared as Android ABI names, not the shorter `arm` /
+  `arm64` runtime-server names.
+- The shared Java 8 download is filtered per APK: 32-bit contains `bin-arm`,
+  64-bit contains `bin-arm64`, and Universal carries all four supported ABI
+  payloads. The verifier rejects mismatched runtime bundles.
 - Removed the unused legacy `libtwitchsdk.so` (armeabi-v7a only, no references)
   so no APK ships a 32-bit-only library the launcher never loads.
-- Runtime archives and component downloads are shared across variants instead
-  of being downloaded once per ABI, which removes a Gradle task race.
+- Runtime archives and component downloads are fetched once across variants,
+  then staged into the matching flavor without a Gradle task race.
 
 ## [2.0.0] — 2026-12-05
 

@@ -12,9 +12,9 @@ with a different native build for each CPU architecture:
 | `Infinity-Launcher-64bit.apk` | `arm64-v8a` (64-bit ARM) | Most devices from 2017 onward (recommended) |
 | `Infinity-Launcher-Universal.apk` | `arm64-v8a` + `armeabi-v7a` (+ `x86`, `x86_64`) | When you are unsure, or for emulators and x86 tablets |
 
-All three are built by Gradle, signed, and verified before publication. None of
-them is a renamed copy of another: each APK's `lib/` directory contains only the
-architectures it advertises, and GitHub's own file listing shows the same.
+All three are built by Gradle, signed, and verified before publication. None
+is a renamed copy of another: the verifier opens each APK and checks its actual
+`lib/` directories and ELF machine headers against the advertised architectures.
 
 ## What's new in 2.1.0
 
@@ -23,8 +23,13 @@ architectures it advertises, and GitHub's own file listing shows the same.
   **Settings → About Infinity**.
 - It refuses to offer a Java runtime that the installed APK cannot load, instead
   of failing halfway through an install.
-- Automated ABI verification (`scripts/verify-abi-apks.py`) runs on every build
-  and again on the public downloads.
+- Automated ABI verification (`scripts/verify-abi-apks.py`) runs on every
+  release build and again on the public downloads. It checks native ELF headers,
+  required libraries, and the Java 8 XZ/tar payloads: every embedded runtime ELF
+  must match its ABI, `libjvm.so` must be present in the right runtime directory,
+  and the architecture-independent base must include packed Java 8 core classes.
+- ARM32/ARM64 runtime selection now maps APK ABI markers to Android ABI names
+  correctly, so each build can use only a compatible Java runtime.
 - Removed an unused 32-bit-only legacy library (`libtwitchsdk.so`).
 
 See [CHANGELOG.md](https://github.com/JIGNESH01-ai/Infinity-launcher/blob/v2.1.0/CHANGELOG.md)
@@ -47,39 +52,48 @@ native libraries, and the Java runtime for your device on first use.
 ## What is genuinely verified
 
 - Every APK is inspected after building: each `lib/<abi>/*.so` must be an ELF
-  file whose machine and class match its directory, the expected native
-  libraries must be present for every advertised ABI, and the application ID
-  must remain `com.jigneshgaming.infinitylauncher`.
-- Each APK is installed on an Android 9 emulator whose CPU matches the variant
-  before publication, and the 64-bit APK is used to launch the launcher UI.
-- After publication, every asset is downloaded anonymously and its SHA-256 is
-  compared with GitHub's digest and with the locally verified build.
+  file whose machine and class match its directory; required native libraries
+  and the correct Java 8 runtime archive must be present for every advertised
+  ABI; incompatible ABI libraries/runtime bundles and any change to the
+  application ID are rejected.
+- The Universal APK is installed on an Android 9 x86_64 emulator; the CI smoke
+  test waits for the bundled Java 8 x86_64 runtime to extract and prepare, then
+  checks that `LauncherActivity` remains in the foreground. ARM-only APKs pass
+  the build-time ABI/runtime checks, but this CI environment does not provide
+  a compatible Android 9 ARM32 or ARM64 device for installation and launch
+  testing; those tests are not claimed as completed.
+- After publication, every release asset is downloaded without signing in and
+  its SHA-256 is compared with GitHub's digest and with the locally verified
+  build.
 
 ## Known limitations (honest list)
 
-- **32-bit ARM:** the launcher, its native libraries, the bundled Java 8 runtime
-  and the 32-bit Minecraft natives are all built and shipped for `armeabi-v7a`.
-  Installing and opening the launcher is tested on a 32-bit ARM emulator where
-  one can be booted in CI. Launching an actual Minecraft world on very old
-  32-bit hardware is limited by RAM, GPU drivers, and Mojang's own 32-bit
-  support, and is not something this release can guarantee.
-- **Java runtimes:** Java 17/21/25 are downloaded on demand and are published by
-  the upstream MojoLauncher project for `arm`, `arm64`, `x86` and `x86_64`. On
-  ARM64 devices use the 64-bit or Universal APK; the 32-bit APK intentionally
-  refuses 64-bit runtimes.
+- **32-bit ARM:** the launcher and its required Android native libraries are
+  built for `armeabi-v7a`; the APK bundles the matching Java 8 runtime payload.
+  CI validates the ELF ABI and runtime archive, but cannot install this ARM-only
+  APK on its x86_64 emulator. Launching a Minecraft world on older 32-bit
+  hardware also depends on RAM, GPU drivers, Minecraft-version natives, and
+  upstream game support, so this release cannot guarantee every version runs.
+- **Java runtimes:** Java 17/21/25 are downloaded on demand. The upstream
+  MojoLauncher runtime feed currently provides `arm` and `arm64` payloads for
+  all three; its x86 build supports Java 17/21, while x86_64 supports Java
+  17/21/25. ARM64 devices should use the 64-bit or Universal APK; a 32-bit
+  process intentionally cannot use a 64-bit runtime.
 - **x86/x86_64** devices are only supported through the Universal APK.
 - **Signing:** this APK is signed with the repository's public debug key, not a
   private production key. That does not protect against publisher
   impersonation. Verify the SHA-256 shown on the release page.
 
-## Source code
+## Source and changelog
 
 - `Infinity-Launcher-Source.zip`
 - `Infinity-Launcher-Source.tar.gz`
+- `CHANGELOG.md` (also attached as a release asset)
 
-Both archives contain the tracked project files including submodules. They are
-attached assets, so GitHub counts their downloads separately from the automatic
-"Source code" archives GitHub generates for every release.
+Both source archives contain the tracked project files including submodules.
+They are attached assets, so GitHub counts their downloads separately from the
+automatic "Source code" archives GitHub generates for every release. Release
+notes are shown in this release page's description.
 
 ## Build from source
 

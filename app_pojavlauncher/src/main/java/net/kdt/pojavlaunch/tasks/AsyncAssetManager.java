@@ -54,6 +54,7 @@ public class AsyncAssetManager {
                         am.open("components/jre/bin-" + archAsString(Tools.DEVICE_ARCHITECTURE) + ".tar.xz"),
                         "Internal", finalRt_version);
                 MultiRTUtils.postPrepare("Internal");
+                Log.i("JREAuto", "Bundled Java 8 runtime installed successfully.");
             }catch (IOException e) {
                 Log.e("JREAuto", "Internal JRE unpack failed", e);
             }

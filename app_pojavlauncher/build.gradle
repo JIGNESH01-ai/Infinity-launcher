@@ -7,6 +7,8 @@ plugins {
 
 import de.undercouch.gradle.tasks.download.Download
 
+import java.util.Map
+
 static def getDate() { return new Date().format('yyyyMMdd') }
 
 static def getDateSeconds() {
@@ -285,8 +287,10 @@ class AssetTaskRegistrar {
     private Task mergeAssetsTask
     private File targetAssetsDir
     private String variantName
+    private String abiFlavor
     private File targetDownloadDir
     private File projectJarDir
+    private Map<String, Object> onlineJarStageTasks = [:]
 
     AssetTaskRegistrar(Project project) {
         this.project = project
@@ -299,6 +303,7 @@ class AssetTaskRegistrar {
 
     def setVariant(variant) {
         variantName = variant.getName().capitalize()
+        abiFlavor = variant.productFlavors.find { it.dimension == "abi" }?.name
         mergeAssetsTask = variant.getPreBuildProvider().get()
 
         targetAssetsDir = new File(project.projectDir, "build/intermediates/remote_asset_set/${variantName.toLowerCase()}/")
@@ -326,7 +331,7 @@ class AssetTaskRegistrar {
 
         def downloadTarget = new File(targetDownloadDir, name)
 
-        // Every variant needs the same runtime archive. Share one download
+        // Every variant needs the same external ZIP. Share one download
         // task so parallel variant builds do not race on the same file (Gradle
         // otherwise reports that unzip<variant> uses another variant's output).
         def downloadTaskName = "download${name.replaceAll("[^A-Za-z0-9]", "")}"
@@ -377,29 +382,89 @@ class AssetTaskRegistrar {
         }
     }
 
-    def onlineJarDependency(String jarUrl, String jarProject, String dependency, String version, String suffix,  String relativePath) {
-        File targetDir = assetDestination(relativePath)
-        createDirectories targetDir
-        // Shared by all variants: the same jar lands in the same directory.
-        def sharedSuffix = "${jarProject}${dependency}".replaceAll("[^A-Za-z0-9]", "")
-        def downloadTask = project.tasks.findByName("download${sharedSuffix}")
+    def onlineJarDependency(String jarUrl, String jarProject, String dependency, String version, String suffix, String relativePath) {
+        // Download each JAR once to a shared, build-only directory, then stage
+        // the complete component directory into every flavor. The previous
+        // shared-task target was the first flavor's asset directory, which
+        // silently left later variants without these Java dependencies.
+        File sharedComponentDir = new File(targetDownloadDir, "online_jars/${relativePath}")
+        createDirectories sharedComponentDir
+        String jarFileName = "${dependency}-${version}${suffix}.jar"
+        File downloadTarget = new File(sharedComponentDir, jarFileName)
+        String downloadSuffix = "${jarProject}${dependency}${version}${suffix}".replaceAll("[^A-Za-z0-9]", "")
+        String downloadTaskName = "download${downloadSuffix}"
+        def downloadTask = project.tasks.findByName(downloadTaskName)
         if (downloadTask == null) {
-            downloadTask = project.tasks.register("download${sharedSuffix}", Download) {
+            downloadTask = project.tasks.register(downloadTaskName, Download) {
                 src String.format(jarUrl, jarProject, dependency, version, suffix)
-                dest targetDir
+                dest downloadTarget
                 overwrite false
-                doLast {
-                    if(!it.didWork) return
-                    writeVersion targetDir
-                }
             }
         }
-        mergeAssetsTask.dependsOn(downloadTask)
+
+        File targetDir = assetDestination(relativePath)
+        createDirectories targetDir
+        String stageKey = "${relativePath}${variantName}".replaceAll("[^A-Za-z0-9]", "")
+        def stageTask = onlineJarStageTasks[stageKey]
+        if (stageTask == null) {
+            stageTask = project.tasks.register("stage${stageKey}", Sync) {
+                from sharedComponentDir
+                into targetDir
+                dependsOn downloadTask
+                doLast { writeVersion targetDir }
+            }
+            onlineJarStageTasks[stageKey] = stageTask
+        } else {
+            stageTask.configure { dependsOn downloadTask }
+        }
+        mergeAssetsTask.dependsOn(stageTask)
     }
 
     def jreRuntimeDependency(int version, String relPath) {
         def jreUrl = "https://github.com/MojoLauncher/android-openjdk-build-multiarch/releases/download/rolling/jre%d-pojav.zip"
-        onlineZipDependency(String.format(jreUrl, version), "ComponentRuntime$version", relPath)
+        def archiveName = "ComponentRuntime$version"
+        def downloadTarget = new File(targetDownloadDir, archiveName)
+        def sharedTaskSuffix = archiveName.replaceAll("[^A-Za-z0-9]", "")
+        def downloadTask = project.tasks.findByName("download${sharedTaskSuffix}")
+        if (downloadTask == null) {
+            downloadTask = project.tasks.register("download${sharedTaskSuffix}", Download) {
+                src String.format(jreUrl, version)
+                dest downloadTarget
+                overwrite false
+            }
+        }
+
+        // The upstream Java 8 bundle contains one architecture-independent
+        // runtime archive and four ABI-specific native bundles. Keep only the
+        // matching native bundle in single-ABI APKs so a 32-bit package never
+        // ships arm64/x86 executable libraries as dormant assets. Universal
+        // intentionally retains all four so it still works on supported ARM
+        // phones and x86 emulators/tablets.
+        def runtimeAbis = [
+                arm32: ["bin-arm.tar.xz"],
+                arm64: ["bin-arm64.tar.xz"],
+                universal: ["bin-arm.tar.xz", "bin-arm64.tar.xz", "bin-x86.tar.xz", "bin-x86_64.tar.xz"]
+        ]
+        def selectedRuntimeFiles = runtimeAbis[abiFlavor]
+        if (selectedRuntimeFiles == null) {
+            throw new GradleException("No Java 8 runtime ABI mapping for variant ${variantName} (${abiFlavor})")
+        }
+        def requiredRuntimeFiles = ["version", "universal.tar.xz"] + selectedRuntimeFiles
+        def targetJreDir = assetDestination(relPath)
+        def unzipTask = project.tasks.register("unzip${sharedTaskSuffix}${variantName}", Sync) {
+            from(project.zipTree(downloadTarget)) {
+                include requiredRuntimeFiles
+            }
+            into targetJreDir
+            dependsOn downloadTask
+            doLast {
+                def missing = requiredRuntimeFiles.findAll { !new File(targetJreDir, it).isFile() }
+                if (!missing.isEmpty()) {
+                    throw new GradleException("Java 8 runtime bundle for ${variantName} is missing: ${missing.join(', ')}")
+                }
+            }
+        }
+        mergeAssetsTask.dependsOn(unzipTask)
     }
 }
 

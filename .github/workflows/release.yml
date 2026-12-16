@@ -1,4 +1,5 @@
-name: Publish public release
+name: Publish public release (compatibility trigger)
+
 on:
   workflow_dispatch:
 
@@ -7,107 +8,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: dawidd6/action-download-artifact@v6
-        continue-on-error: true
-        with:
-          repo: MojoLauncher/LTW
-          workflow: android.yml
-          workflow_conclusion: success
-          name: output-aar
-          path: app_pojavlauncher/libs
-      - uses: dawidd6/action-download-artifact@v6
-        continue-on-error: true
-        with:
-          github_token: ${{ secrets.MESA_ACTIONS }}
-          repo: MojoLauncher/mesa-unified2
-          workflow: android.yml
-          workflow_conclusion: success
-          branch: mojo/26.3
-          name: mesa-aar
-          path: app_pojavlauncher/libs
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.14.5'
-      - name: Build release APK
-        env:
-          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
-          POJAV_KEYSTORE_PASSWORD: ${{ secrets.POJAV_KEYSTORE_PASSWORD }}
-        run: |
-          set -o pipefail
-          # The checked-in legacy release keystore has no available password.
-          # Force the documented, public debug-key fallback for this test release.
-          mv app_pojavlauncher/pojav_release.jks /tmp/infinity-legacy-release.jks
-          trap 'mv /tmp/infinity-legacy-release.jks app_pojavlauncher/pojav_release.jks' EXIT
-          if ! gradle :app_pojavlauncher:assembleFullRelease 2>&1 | tee /tmp/release-build.log; then
-            awk '/^FAILURE:/{p=1} p{print; if (++n == 20) exit}' /tmp/release-build.log | while IFS= read -r line; do echo "::error::${line:0:400}"; done
-            exit 1
-          fi
-          mkdir -p out
-          cp 'app_pojavlauncher/build/outputs/apk/full/release/Infinity Launcher.apk' 'out/Infinity Launcher.apk'
-          test "$(stat -c%s 'out/Infinity Launcher.apk')" -gt 1000000
-          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs 'out/Infinity Launcher.apk'
-          "$BUILD_TOOLS/aapt" dump badging 'out/Infinity Launcher.apk' | sed -n '1p'
-          sha256sum 'out/Infinity Launcher.apk'
-      - name: Enable KVM for emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Verify APK installs on Android 9
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 28
-          arch: x86_64
-          target: default
-          disable-animations: true
-          script: adb install -r 'out/Infinity Launcher.apk' && adb shell pm path com.jigneshgaming.infinitylauncher
-      - name: Package source archives
-        run: python3 scripts/package-release-source.py
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh release create v2.0.0 'out/Infinity Launcher.apk' out/Infinity-Launcher-Source.zip out/Infinity-Launcher-Source.tar.gz \
-            --target "$GITHUB_SHA" --title 'Infinity Launcher 2.0.0' --notes-file RELEASE_NOTES.md
-      - name: Verify public downloads
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api repos/${{ github.repository }}/releases/tags/v2.0.0 > /tmp/release.json
-          python3 - <<'PY'
-          import json
-          r = json.load(open('/tmp/release.json'))
-          print('Public release:', r['html_url'])
-          for a in r['assets']:
-              print(a['name'], a['size'], a['browser_download_url'])
-          expected = {'Infinity.Launcher.apk', 'Infinity-Launcher-Source.zip', 'Infinity-Launcher-Source.tar.gz'}
-          assert {a['name'] for a in r['assets']} >= expected, 'GitHub changed or omitted an asset filename'
-          assert not r['draft'] and not r['prerelease']
-          PY
-          python3 - <<'PY' > /tmp/asset-urls
-          import json
-          for a in json.load(open('/tmp/release.json'))['assets']:
-              if a['name'] in ('Infinity.Launcher.apk', 'Infinity-Launcher-Source.zip', 'Infinity-Launcher-Source.tar.gz'):
-                  print(a['browser_download_url'])
-          PY
-          while IFS= read -r url; do
-            name=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.unquote(sys.argv[1].rsplit("/",1)[-1]))' "$url")
-            curl --fail --location --silent --show-error "$url" -o /tmp/public-download
-            local_name="$name"
-            if [ "$name" = 'Infinity.Launcher.apk' ]; then local_name='Infinity Launcher.apk'; fi
-            cmp "out/$local_name" /tmp/public-download
-            echo "Verified anonymous download: $name"
-          done < /tmp/asset-urls
+    uses: ./.github/workflows/release-apks.yml
+    permissions:
+      contents: write
+    secrets: inherit
