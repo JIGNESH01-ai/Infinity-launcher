@@ -156,6 +156,11 @@ jobs:
       # includes x86_64) can be installed and its launcher UI smoke-tested on
       # Android 9 here. ARM-only APKs are checked structurally below; hosted
       # x86_64 runners cannot execute ARM Android system images.
+      - name: Prepare install evidence directory
+        run: |
+          mkdir -p out/install-evidence
+          printf 'Emulator smoke test queued for commit %s\n' "$GITHUB_SHA" > out/install-evidence/runner-step.txt
+
       - name: Install and launch the Universal APK on Android 9 x86_64
         id: universal_emulator_smoke
         uses: reactivecircus/android-emulator-runner@v2
@@ -171,8 +176,10 @@ jobs:
             # parameter expansion.
             set -eu
             PACKAGE='com.jigneshgaming.infinitylauncher'
-            EVIDENCE="$GITHUB_WORKSPACE/out/install-evidence"
+            WORKSPACE=${GITHUB_WORKSPACE:-$(pwd)}
+            EVIDENCE="$WORKSPACE/out/install-evidence"
             mkdir -p "$EVIDENCE"
+            printf 'pwd=%s\nworkspace=%s\nshell=%s\n' "$(pwd)" "$WORKSPACE" "$(readlink /proc/$$/exe 2>/dev/null || echo unknown)" > "$EVIDENCE/environment.txt"
             on_exit() {
               result=$?
               trap - 0
@@ -202,7 +209,7 @@ jobs:
               echo '::error::Smoke test requires the configured x86_64 Android emulator.'
               exit 1
             fi
-            run 'Install Universal APK' adb install -r "$GITHUB_WORKSPACE/out/Infinity-Launcher-Universal.apk"
+            run 'Install Universal APK' adb install -r "$WORKSPACE/out/Infinity-Launcher-Universal.apk"
             run 'Installed package path' adb shell pm path "$PACKAGE"
             run 'Grant Android 9 read permission' adb shell pm grant "$PACKAGE" android.permission.READ_EXTERNAL_STORAGE
             run 'Grant Android 9 write permission' adb shell pm grant "$PACKAGE" android.permission.WRITE_EXTERNAL_STORAGE
